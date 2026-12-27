@@ -1,37 +1,15 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { hashPassword } from './auth.js';
+const ADMIN_SEED_HASH =
+  'pbkdf2$100000$04af548c1cd33ca0e77d391a9aaabb01$cebd7c8414b4c09455ce02b547e55a308ebd234244c97c11d4e250bb19d68b3a';
+const KITCHEN_SEED_HASH =
+  'pbkdf2$100000$69515ae0634a25471e21fd847f4929ef$f18b88729a91d426b2ff60504291740423b73f3fb5ae84ebb66c64cb0d8b4bef';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const IS_SERVERLESS = Boolean(
-  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL
-);
-
-function resolveSeedDbPath() {
-  const candidates = [
-    path.join(__dirname, '..', 'data', 'db.json'),
-    path.join(process.cwd(), 'server', 'data', 'db.json'),
-    path.join(process.env.LAMBDA_TASK_ROOT || process.cwd(), 'server', 'data', 'db.json'),
-  ];
-  return candidates.find((p) => fs.existsSync(p)) || candidates[0];
-}
-
-const SEED_DB_PATH = resolveSeedDbPath();
-const DATA_DIR = IS_SERVERLESS
-  ? path.join(os.tmpdir(), 'reclaimo-data')
-  : path.join(__dirname, '..', 'data');
-const DB_PATH = path.join(DATA_DIR, 'db.json');
-
-function buildInitialData() {
+export function buildInitialData() {
   return {
     adminAccount: {
       id: 'ADMIN-01',
       name: 'Reclaimo Sustainable Energy Admin',
       email: 'reclaimo.energy@gmail.com',
-      passwordHash: hashPassword('Athreya@62070'),
+      passwordHash: ADMIN_SEED_HASH,
       updatedAt: new Date().toISOString(),
     },
 
@@ -65,7 +43,7 @@ function buildInitialData() {
         location: 'Varanasi, Uttar Pradesh',
         contact: '+91 9415223344',
         email: 'kitchen@shreeshyambhandar.in',
-        passwordHash: hashPassword('Kitchen@123'),
+        passwordHash: KITCHEN_SEED_HASH,
         gst: '09AAACS1122K1Z4',
         fssai: '12724055000311',
         currentRate: 36,
@@ -80,7 +58,7 @@ function buildInitialData() {
         location: 'Rajpur Road, Dehradun',
         contact: '+91 9412055667',
         email: 'kitchen@xyzrestaurant.in',
-        passwordHash: hashPassword('Kitchen@123'),
+        passwordHash: KITCHEN_SEED_HASH,
         gst: '05AAACX1234M1Z5',
         fssai: '12624005000412',
         currentRate: 36,
@@ -95,7 +73,7 @@ function buildInitialData() {
         location: 'Varanasi, Uttar Pradesh',
         contact: '+91 9450112233',
         email: 'ops@surbhisweets.in',
-        passwordHash: hashPassword('Kitchen@123'),
+        passwordHash: KITCHEN_SEED_HASH,
         gst: '09AAACS5544M1Z9',
         fssai: '12724055000518',
         currentRate: 36,
@@ -110,7 +88,7 @@ function buildInitialData() {
         location: 'Chakrata Road, Dehradun',
         contact: '+91 9811223344',
         email: 'chef@doonheritage.in',
-        passwordHash: hashPassword('Kitchen@123'),
+        passwordHash: KITCHEN_SEED_HASH,
         gst: '05AAACD9821K1Z2',
         fssai: '12623008001120',
         currentRate: 38,
@@ -125,7 +103,7 @@ function buildInitialData() {
         location: 'Varanasi, Uttar Pradesh',
         contact: '+91 9415889900',
         email: 'contact@govindsweets.in',
-        passwordHash: hashPassword('Kitchen@123'),
+        passwordHash: KITCHEN_SEED_HASH,
         gst: '09AAACG7788N1Z1',
         fssai: '12724055000812',
         currentRate: 36,
@@ -140,7 +118,7 @@ function buildInitialData() {
         location: 'GMS Road, Dehradun',
         contact: '+91 9897112233',
         email: 'ops@gangaviewkitchens.in',
-        passwordHash: hashPassword('Kitchen@123'),
+        passwordHash: KITCHEN_SEED_HASH,
         gst: '05AAACG4419P1Z1',
         fssai: '12624009000315',
         currentRate: 37,
@@ -614,59 +592,89 @@ function buildInitialData() {
 }
 
 let dbCache = null;
+let persistenceAdapter = null;
+let pendingWritePromise = Promise.resolve();
+let dirtyFlag = false;
+
+export function setPersistenceAdapter(adapter) {
+  persistenceAdapter = adapter;
+}
+
+export function hydrateMemoryDb(seedObj) {
+  dbCache = { ...buildInitialData(), ...(seedObj || {}) };
+  dirtyFlag = false;
+  return dbCache;
+}
+
+export async function initEdgeStore(kvNamespace, bundledSeedObj) {
+  if (kvNamespace && typeof kvNamespace.get === 'function') {
+    setPersistenceAdapter({
+      async writeAsync(state) {
+        await kvNamespace.put('reclaimo_db_v1', JSON.stringify(state));
+      },
+    });
+    if (!dbCache) {
+      try {
+        const stored = await kvNamespace.get('reclaimo_db_v1', 'json');
+        if (stored && typeof stored === 'object') {
+          return hydrateMemoryDb(stored);
+        }
+      } catch {
+        // fallback to bundled seed
+      }
+      const seeded = hydrateMemoryDb(bundledSeedObj);
+      try {
+        await kvNamespace.put('reclaimo_db_v1', JSON.stringify(seeded));
+      } catch {
+        // ignore write failure on initial seed
+      }
+      return seeded;
+    }
+    return dbCache;
+  }
+
+  if (!dbCache) {
+    return hydrateMemoryDb(bundledSeedObj);
+  }
+  return dbCache;
+}
 
 export function getDb() {
   if (dbCache) return dbCache;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const sourcePath = fs.existsSync(DB_PATH)
-    ? DB_PATH
-    : fs.existsSync(SEED_DB_PATH)
-    ? SEED_DB_PATH
-    : '';
-  if (!sourcePath) {
-    dbCache = buildInitialData();
-    saveDb(dbCache);
-    return dbCache;
-  }
-  try {
-    const raw = fs.readFileSync(sourcePath, 'utf8');
-    dbCache = { ...buildInitialData(), ...JSON.parse(raw) };
-    if (IS_SERVERLESS && !fs.existsSync(DB_PATH)) {
-      saveDb(dbCache);
+  if (persistenceAdapter && typeof persistenceAdapter.readSync === 'function') {
+    const loaded = persistenceAdapter.readSync();
+    if (loaded) {
+      dbCache = { ...buildInitialData(), ...loaded };
+      return dbCache;
     }
-    return dbCache;
-  } catch {
-    dbCache = buildInitialData();
-    saveDb(dbCache);
-    return dbCache;
   }
+  dbCache = buildInitialData();
+  return saveDb(dbCache);
 }
 
 export function saveDb(nextState) {
   dbCache = nextState;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  dirtyFlag = true;
+  if (persistenceAdapter && typeof persistenceAdapter.writeSync === 'function') {
+    persistenceAdapter.writeSync(dbCache);
+    dirtyFlag = false;
   }
-  const serialized = JSON.stringify(dbCache, null, 2);
-  const tmpPath = `${DB_PATH}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmpPath, serialized, 'utf8');
-    fs.renameSync(tmpPath, DB_PATH);
-  } catch (err) {
-    if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES')) {
-      fs.writeFileSync(DB_PATH, serialized, 'utf8');
-      try {
-        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-      } catch {
-        // ignore temp cleanup errors
-      }
-    } else {
-      throw err;
-    }
+  if (persistenceAdapter && typeof persistenceAdapter.writeAsync === 'function') {
+    const snapshot = dbCache;
+    pendingWritePromise = pendingWritePromise
+      .catch(() => {})
+      .then(() => persistenceAdapter.writeAsync(snapshot))
+      .then(() => {
+        dirtyFlag = false;
+      });
   }
   return dbCache;
+}
+
+export async function flushPersistence() {
+  if (dirtyFlag && persistenceAdapter && typeof persistenceAdapter.writeAsync === 'function') {
+    await pendingWritePromise.catch(() => {});
+  }
 }
 
 export function resetDbToDefaults() {

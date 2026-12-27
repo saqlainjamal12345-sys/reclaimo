@@ -1,4 +1,7 @@
+import { initNodePersistence } from '../../server/lib/nodePersistence.js';
 import { dispatchApiRoute } from '../../server/apiRouter.js';
+
+initNodePersistence();
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',

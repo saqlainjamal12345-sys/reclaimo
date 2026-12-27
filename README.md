@@ -68,13 +68,15 @@ When Admin approves a **Pickup Request** or **Partner Application**, confirmatio
 
 ---
 
-## 5. Live Hosting (Netlify Functions, Render, Hostinger, AWS, DigitalOcean)
+## 5. Live Hosting (Cloudflare Pages, Netlify Functions, Render, Hostinger, AWS)
 
-- **Important:** Do **NOT** upload only the static `dist/` folder via drag-and-drop without the backend — otherwise `/api/*` calls will return `404`.
-- **Option A — Netlify Full-Stack via Git or Netlify CLI (`netlify.toml` + `netlify/functions/api.mjs`):**
-  - Connect your repo to Netlify (Build command: `npm run build`, Publish directory: `dist`, Functions directory: `netlify/functions`), OR run `npx netlify-cli deploy --prod` from inside `reclaimo/`.
-  - `netlify.toml` automatically routes `/api/*` to Netlify Functions (`netlify/functions/api.mjs`) and bundles `server/**`. *(Note: Netlify Functions use ephemeral `/tmp` storage between cold starts, while all form entries and updates continue pushing live to Google Sheets.)*
-- **Option B — Persistent Stateful Full-Stack Server (`render.yaml` / Hostinger / DigitalOcean / AWS):**
+- **Option A — Cloudflare Pages Full-Stack via Git or Wrangler CLI (`functions/api/[[route]].js` + `wrangler.toml`):**
+  - Connect your Git repository directly to Cloudflare Pages (`Build command: npm run build`, `Build output directory: dist`).
+  - Cloudflare automatically bundles `functions/api/[[route]].js` using pure Web Standards (`crypto.subtle` PBKDF2 + HMAC-SHA256) so `/api/*` and `POST /api/admin/login` return `200 JSON` directly on `https://reclaimoenergy.com`.
+  - **Recommended for Persistent Storage on Cloudflare:** In Cloudflare Pages -> **Settings -> Functions -> KV namespace bindings**, create/bind a KV namespace named **`RECLAIMO_KV`** so approvals, signups, password changes, and vacancies persist globally across all edge PoPs (all submissions also continue pushing live to Google Sheets).
+- **Option B — Netlify Full-Stack (`netlify.toml` + `netlify/functions/api.mjs`):**
+  - Connect repo or run `npx netlify-cli deploy --prod` from `reclaimo/`.
+- **Option C — Persistent Stateful Full-Stack Server (`render.yaml` / Hostinger / DigitalOcean / AWS):**
   - Deploy `reclaimo/` on Render (1-click via `render.yaml`), Hostinger Node.js, AWS EC2, or DigitalOcean App Platform (`npm install && npm run build && npm start`).
-  - Set `RECLAIMO_AUTH_SECRET` and `PORT` environment variables. Optionally deploy frontend on Netlify with `VITE_API_BASE_URL=https://your-backend-url.onrender.com`.
+  - Set `RECLAIMO_AUTH_SECRET` and `PORT` environment variables.
 - Production MySQL 8.0 schema is also provided in `server/schema.sql`.

@@ -4,7 +4,13 @@ import {
   verifyAuthToken,
   verifyPassword,
 } from './lib/auth.js';
-import { getDb, resetDbToDefaults, sanitizeKitchen, saveDb } from './lib/store.js';
+import {
+  flushPersistence,
+  getDb,
+  resetDbToDefaults,
+  sanitizeKitchen,
+  saveDb,
+} from './lib/store.js';
 import {
   buildSheetRowsFromDb,
   formatSheetRow,
@@ -22,10 +28,10 @@ function formatShortDate(dateStr) {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-function getAuthUserFromHeader(authorizationHeader) {
+async function getAuthUserFromHeader(authorizationHeader, authSecret = null) {
   const auth = String(authorizationHeader || '');
   if (!auth.startsWith('Bearer ')) return null;
-  return verifyAuthToken(auth.slice(7).trim());
+  return verifyAuthToken(auth.slice(7).trim(), authSecret);
 }
 
 function jsonRes(statusCode, body) {
@@ -39,6 +45,7 @@ export async function dispatchApiRoute({
   body: rawBody = {},
   broadcastEvent = () => {},
   port = 5000,
+  authSecret = null,
 }) {
   const method = String(rawMethod || 'GET').toUpperCase();
   const body = rawBody && typeof rawBody === 'object' ? rawBody : {};
@@ -87,7 +94,7 @@ export async function dispatchApiRoute({
           k.contact.replace(/\s+/g, '').toLowerCase() === normalizedPhone
       );
 
-      if (!kitchen || !verifyPassword(password, kitchen.passwordHash)) {
+      if (!kitchen || !(await verifyPassword(password, kitchen.passwordHash))) {
         return jsonRes(401, {
           error: 'Invalid credentials! Email/Mobile or Password does not match our records.',
         });
@@ -99,7 +106,11 @@ export async function dispatchApiRoute({
         });
       }
 
-      const token = createAuthToken({ role: 'kitchen', kitchenId: kitchen.id, name: kitchen.name });
+      const token = await createAuthToken(
+        { role: 'kitchen', kitchenId: kitchen.id, name: kitchen.name },
+        undefined,
+        authSecret
+      );
       return jsonRes(200, { token, kitchen: sanitizeKitchen(kitchen) });
     }
 
@@ -157,7 +168,11 @@ export async function dispatchApiRoute({
       }
       delete db.otpStore[kitchen.id];
       saveDb(db);
-      const token = createAuthToken({ role: 'kitchen', kitchenId: kitchen.id, name: kitchen.name });
+      const token = await createAuthToken(
+        { role: 'kitchen', kitchenId: kitchen.id, name: kitchen.name },
+        undefined,
+        authSecret
+      );
       return jsonRes(200, { token, kitchen: sanitizeKitchen(kitchen) });
     }
 
@@ -197,7 +212,7 @@ export async function dispatchApiRoute({
         location,
         contact,
         email,
-        passwordHash: hashPassword(password),
+        passwordHash: await hashPassword(password),
         gst: gst || 'Optional',
         fssai: 'Pending RUCO Verification',
         currentRate: db.siteSettings?.defaultRatePerLitre || 35,
@@ -237,7 +252,11 @@ export async function dispatchApiRoute({
       });
 
       broadcastEvent('KITCHEN_SIGNED_UP', { kitchenId: newKitchen.id });
-      const token = createAuthToken({ role: 'kitchen', kitchenId: newKitchen.id, name: newKitchen.name });
+      const token = await createAuthToken(
+        { role: 'kitchen', kitchenId: newKitchen.id, name: newKitchen.name },
+        undefined,
+        authSecret
+      );
       return jsonRes(201, { token, kitchen: sanitizeKitchen(newKitchen) });
     }
 
@@ -261,7 +280,7 @@ export async function dispatchApiRoute({
       if (!kitchen || !record || record.otp !== otp || record.expiresAt < Date.now()) {
         return jsonRes(401, { error: 'Invalid or expired OTP.' });
       }
-      kitchen.passwordHash = hashPassword(newPassword);
+      kitchen.passwordHash = await hashPassword(newPassword);
       delete db.otpStore[kitchen.id];
       saveDb(db);
       return jsonRes(200, { ok: true, message: 'Password updated successfully. You can now sign in.' });
@@ -278,19 +297,23 @@ export async function dispatchApiRoute({
         !email ||
         !password ||
         email !== admin.email.toLowerCase() ||
-        !verifyPassword(password, admin.passwordHash)
+        !(await verifyPassword(password, admin.passwordHash))
       ) {
         return jsonRes(401, {
           error: 'Invalid Admin credentials! Check your Admin Email and Password.',
         });
       }
 
-      const token = createAuthToken({
-        role: 'admin',
-        adminId: admin.id,
-        email: admin.email,
-        name: admin.name,
-      });
+      const token = await createAuthToken(
+        {
+          role: 'admin',
+          adminId: admin.id,
+          email: admin.email,
+          name: admin.name,
+        },
+        undefined,
+        authSecret
+      );
       return jsonRes(200, {
         token,
         admin: { id: admin.id, name: admin.name, email: admin.email },
@@ -299,7 +322,7 @@ export async function dispatchApiRoute({
 
     // 8. SCHEDULE PICKUP REQUEST
     if (pathname === '/api/pickups' && method === 'POST') {
-      const user = getAuthUserFromHeader(authorizationHeader);
+      const user = await getAuthUserFromHeader(authorizationHeader, authSecret);
       if (!user || (user.role !== 'kitchen' && user.role !== 'admin')) {
         return jsonRes(401, {
           error: 'Please Sign Up or Sign In to your Kitchen Account first before scheduling a UCO pickup.',
@@ -567,7 +590,7 @@ export async function dispatchApiRoute({
     // PROTECTED KITCHEN ROUTES
     // =========================================================================
     if (pathname.startsWith('/api/kitchen/')) {
-      const user = getAuthUserFromHeader(authorizationHeader);
+      const user = await getAuthUserFromHeader(authorizationHeader, authSecret);
       if (!user || user.role !== 'kitchen') {
         return jsonRes(401, { error: 'Kitchen login required.' });
       }
@@ -682,7 +705,7 @@ export async function dispatchApiRoute({
     // PROTECTED ADMIN ROUTES
     // =========================================================================
     if (pathname.startsWith('/api/admin/')) {
-      const user = getAuthUserFromHeader(authorizationHeader);
+      const user = await getAuthUserFromHeader(authorizationHeader, authSecret);
       if (!user || user.role !== 'admin') {
         return jsonRes(401, { error: 'Admin authentication required.' });
       }
@@ -722,7 +745,7 @@ export async function dispatchApiRoute({
         const newName = String(body.newName || db.adminAccount.name).trim();
         const newPassword = String(body.newPassword || '');
 
-        if (!verifyPassword(currentPassword, db.adminAccount.passwordHash)) {
+        if (!(await verifyPassword(currentPassword, db.adminAccount.passwordHash))) {
           return jsonRes(401, { error: 'Current Admin password is incorrect.' });
         }
         if (newPassword && newPassword.length < 6) {
@@ -732,17 +755,21 @@ export async function dispatchApiRoute({
         db.adminAccount.email = newEmail;
         db.adminAccount.name = newName;
         if (newPassword) {
-          db.adminAccount.passwordHash = hashPassword(newPassword);
+          db.adminAccount.passwordHash = await hashPassword(newPassword);
         }
         db.adminAccount.updatedAt = new Date().toISOString();
         saveDb(db);
 
-        const token = createAuthToken({
-          role: 'admin',
-          adminId: db.adminAccount.id,
-          email: db.adminAccount.email,
-          name: db.adminAccount.name,
-        });
+        const token = await createAuthToken(
+          {
+            role: 'admin',
+            adminId: db.adminAccount.id,
+            email: db.adminAccount.email,
+            name: db.adminAccount.name,
+          },
+          undefined,
+          authSecret
+        );
         return jsonRes(200, {
           ok: true,
           token,
@@ -824,7 +851,7 @@ export async function dispatchApiRoute({
               location: app.area,
               contact: app.phone,
               email: app.email || `${newId.toLowerCase()}@reclaimo.in`,
-              passwordHash: hashPassword(initialPassword),
+              passwordHash: await hashPassword(initialPassword),
               gst: 'Optional',
               fssai: app.fssaiNo || 'RUCO Enrolled',
               currentRate: rate,
@@ -1257,5 +1284,7 @@ export async function dispatchApiRoute({
     return jsonRes(404, { error: 'Route not found' });
   } catch (err) {
     return jsonRes(500, { error: err?.message || 'Internal server error' });
+  } finally {
+    await flushPersistence();
   }
 }

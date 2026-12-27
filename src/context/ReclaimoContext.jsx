@@ -31,8 +31,8 @@ async function apiRequest(url, options = {}, token = null) {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     const fallbackMsg =
-      resp.status === 404 && url.startsWith('/api/')
-        ? 'Backend API route returned 404. On live Netlify hosting, deploy the full reclaimo folder (with netlify.toml & netlify/functions) via Git/Netlify CLI instead of uploading only dist/, or set VITE_API_BASE_URL.'
+      (resp.status === 404 || resp.status === 405) && url.startsWith('/api/')
+        ? 'Backend API route is not active on this host (HTTP ' + resp.status + '). Make sure Cloudflare Pages Functions (functions/api/[[route]].js) are deployed from Git or Wrangler CLI.'
         : `Request failed (${resp.status})`;
     const err = new Error(data.error || fallbackMsg);
     err.status = resp.status;
@@ -262,7 +262,8 @@ export function ReclaimoProvider({ children }) {
   // AUTH ACTIONS (STRICT CREDENTIAL VALIDATION + INVALID CREDENTIALS POPUP)
   // =========================================================================
   const handleAuthFailure = (err, credentialTitle = 'Invalid Credentials') => {
-    const isServerIssue = !err?.status || err.status === 404 || err.status >= 500;
+    const isServerIssue =
+      !err?.status || err.status === 404 || err.status === 405 || err.status >= 500;
     const title = isServerIssue ? 'API Connection Error' : credentialTitle;
     setAuthErrorModal({ title, message: err.message });
     showToast(title, err.message, 'error');
