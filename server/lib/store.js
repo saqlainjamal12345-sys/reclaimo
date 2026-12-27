@@ -613,16 +613,23 @@ export async function initEdgeStore(kvNamespace, bundledSeedObj) {
         await kvNamespace.put('reclaimo_db_v1', JSON.stringify(state));
       },
     });
-    if (!dbCache) {
-      try {
-        const stored = await kvNamespace.get('reclaimo_db_v1', 'json');
-        if (stored && typeof stored === 'object') {
+    await pendingWritePromise.catch(() => {});
+    try {
+      const stored = await kvNamespace.get('reclaimo_db_v1', 'json');
+      if (stored && typeof stored === 'object') {
+        const localTs = Number(dbCache?._kvUpdatedAt || 0);
+        const storedTs = Number(stored?._kvUpdatedAt || 0);
+        if (!dbCache || storedTs >= localTs) {
           return hydrateMemoryDb(stored);
         }
-      } catch {
-        // fallback to bundled seed
+        return dbCache;
       }
+    } catch {
+      // fallback to bundled seed
+    }
+    if (!dbCache) {
       const seeded = hydrateMemoryDb(bundledSeedObj);
+      seeded._kvUpdatedAt = Date.now();
       try {
         await kvNamespace.put('reclaimo_db_v1', JSON.stringify(seeded));
       } catch {
@@ -653,7 +660,11 @@ export function getDb() {
 }
 
 export function saveDb(nextState) {
-  dbCache = nextState;
+  const prevTs = Number(dbCache?._kvUpdatedAt || 0);
+  dbCache = {
+    ...nextState,
+    _kvUpdatedAt: Math.max(Date.now(), prevTs + 1),
+  };
   dirtyFlag = true;
   if (persistenceAdapter && typeof persistenceAdapter.writeSync === 'function') {
     persistenceAdapter.writeSync(dbCache);
@@ -672,7 +683,7 @@ export function saveDb(nextState) {
 }
 
 export async function flushPersistence() {
-  if (dirtyFlag && persistenceAdapter && typeof persistenceAdapter.writeAsync === 'function') {
+  if (persistenceAdapter && typeof persistenceAdapter.writeAsync === 'function') {
     await pendingWritePromise.catch(() => {});
   }
 }

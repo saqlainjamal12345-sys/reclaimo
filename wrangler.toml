@@ -1,0 +1,17 @@
+name = "lucky-dew-e3fe"
+main = "server/cfWorker.js"
+compatibility_date = "2026-12-17"
+keep_vars = true
+
+[observability]
+enabled = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[kv_namespaces]]
+binding = "RECLAIMO_KV"
+id = "3bbf4d0360084a49938e465849127e8f"
