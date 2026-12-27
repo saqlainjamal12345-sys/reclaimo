@@ -302,48 +302,74 @@ export async function testGoogleSheetWebhook(customUrl = null) {
   }
 }
 
-export async function syncAllSheetsNow() {
+export async function syncAllSheetsNow(options = {}) {
   const db = getDb();
   const webhookUrl = (db.integrations?.googleSheetWebhookUrl || '').trim();
   if (!webhookUrl) {
     return { ok: false, error: 'Google Apps Script Web App URL is not configured yet.' };
   }
 
-  const check = await testGoogleSheetWebhook(webhookUrl);
-  if (!check.ok) {
-    return { ok: false, syncedCount: 0, errors: 1, error: check.error };
+  const safeOffset = Math.max(0, Number(options?.offset) || 0);
+  const rawLimit = options?.limit !== undefined && options?.limit !== null ? Number(options.limit) : null;
+  const safeLimit = rawLimit && Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : null;
+  const skipPreflight = Boolean(options?.skipPreflight) || safeOffset > 0;
+
+  if (!skipPreflight) {
+    const check = await testGoogleSheetWebhook(webhookUrl);
+    if (!check.ok) {
+      return { ok: false, syncedCount: 0, errors: 1, totalRows: 0, hasMore: false, nextOffset: null, error: check.error };
+    }
   }
+
+  const allEntries = [];
+  for (const sheetName of Object.keys(SHEET_SCHEMAS)) {
+    const rows = buildSheetRowsFromDb(sheetName);
+    for (const rowObj of rows) {
+      allEntries.push({ sheetName, rowObj, recordId: Object.values(rowObj)[0] });
+    }
+  }
+
+  const totalRows = allEntries.length;
+  const batch = safeLimit ? allEntries.slice(safeOffset, safeOffset + safeLimit) : allEntries.slice(safeOffset);
 
   let syncedCount = 0;
   let errors = 0;
   let lastError = '';
 
-  for (const sheetName of Object.keys(SHEET_SCHEMAS)) {
-    const rows = buildSheetRowsFromDb(sheetName);
-    for (const rowObj of rows) {
-      const res = await pushRowToGoogleSheet(sheetName, rowObj, Object.values(rowObj)[0]);
-      if (res.syncStatus === 'Synced Live') {
-        syncedCount += 1;
-      } else {
-        errors += 1;
-        lastError = res.details || res.syncStatus;
-        if (lastError.includes('401') || lastError.includes('403')) {
-          return {
-            ok: false,
-            syncedCount,
-            errors,
-            error:
-              'Google returned HTTP 401/403! In Apps Script: Deploy -> Manage deployments -> Edit -> set "Who has access" to "Anyone" and Deploy.',
-          };
-        }
+  for (const entry of batch) {
+    const res = await pushRowToGoogleSheet(entry.sheetName, entry.rowObj, entry.recordId);
+    if (res.syncStatus === 'Synced Live') {
+      syncedCount += 1;
+    } else {
+      errors += 1;
+      lastError = res.details || res.syncStatus;
+      if (lastError.includes('401') || lastError.includes('403')) {
+        return {
+          ok: false,
+          syncedCount,
+          errors,
+          totalRows,
+          offset: safeOffset,
+          processed: batch.length,
+          nextOffset: null,
+          hasMore: false,
+          error:
+            'Google returned HTTP 401/403! In Apps Script: Deploy -> Manage deployments -> Edit -> set "Who has access" to "Anyone" and Deploy.',
+        };
       }
     }
   }
 
+  const nextOffset = safeOffset + batch.length < totalRows ? safeOffset + batch.length : null;
   return {
     ok: errors === 0,
     syncedCount,
     errors,
+    totalRows,
+    offset: safeOffset,
+    processed: batch.length,
+    nextOffset,
+    hasMore: nextOffset !== null,
     error: errors > 0 ? `Failed ${errors} row(s): ${lastError}` : '',
   };
 }

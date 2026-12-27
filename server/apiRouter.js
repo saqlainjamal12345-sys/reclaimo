@@ -817,7 +817,11 @@ export async function dispatchApiRoute({
       }
 
       if (pathname === '/api/admin/sheets/sync-all' && method === 'POST') {
-        const result = await syncAllSheetsNow();
+        const result = await syncAllSheetsNow({
+          offset: body?.offset,
+          limit: body?.limit,
+          skipPreflight: body?.skipPreflight,
+        });
         broadcastEvent('SHEETS_SYNCED', result);
         return jsonRes(result.ok ? 200 : 400, result);
       }

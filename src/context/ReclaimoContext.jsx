@@ -556,10 +556,35 @@ export function ReclaimoProvider({ children }) {
 
   const syncAllGoogleSheets = async () => {
     try {
-      const res = await apiRequest('/api/admin/sheets/sync-all', { method: 'POST' }, token);
+      let offset = 0;
+      let totalSynced = 0;
+      let totalRows = 0;
+      let hasMore = true;
+      let lastRes = null;
+
+      while (hasMore) {
+        const res = await apiRequest(
+          '/api/admin/sheets/sync-all',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              offset,
+              limit: 12,
+              skipPreflight: offset > 0,
+            }),
+          },
+          token
+        );
+        lastRes = res;
+        totalSynced += Number(res.syncedCount || 0);
+        totalRows = Number(res.totalRows || totalSynced);
+        hasMore = Boolean(res.hasMore && res.nextOffset !== null && res.nextOffset !== undefined);
+        offset = hasMore ? Number(res.nextOffset) : 0;
+      }
+
       await refreshAdminData();
-      showToast('Google Sheets Synced!', `Pushed ${res.syncedCount} rows across all 7 sheets.`);
-      return res;
+      showToast('Google Sheets Synced!', `Pushed ${totalSynced} rows across all 7 sheets.`);
+      return { ...(lastRes || {}), syncedCount: totalSynced, totalRows };
     } catch (err) {
       showToast('Google Sheet Sync Notice', err.message, 'error');
       throw err;
