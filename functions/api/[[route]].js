@@ -1,4 +1,4 @@
-import seedDb from '../../server/data/db.json';
+import { SEED_DB } from '../../server/lib/seedData.js';
 import { dispatchApiRoute } from '../../server/apiRouter.js';
 import { flushPersistence, initEdgeStore } from '../../server/lib/store.js';
 
@@ -31,7 +31,7 @@ export async function onRequest(context) {
     );
   }
 
-  await initEdgeStore(env?.RECLAIMO_KV, seedDb);
+  await initEdgeStore(env?.RECLAIMO_KV, SEED_DB);
 
   let body = {};
   if (method !== 'GET' && method !== 'HEAD') {
