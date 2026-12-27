@@ -21,17 +21,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Industrial hazard-stripe accent bar */
-.industrial-stripe {
-  background: repeating-linear-gradient(
-    -45deg,
-    #FDCB04,
-    #FDCB04 10px,
-    #0B0F0D 10px,
-    #0B0F0D 20px
-  );
-}
-
 /* Marquee animation */
 @keyframes marquee-scroll {
   0% {

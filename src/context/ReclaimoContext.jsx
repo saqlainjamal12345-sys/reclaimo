@@ -10,6 +10,12 @@ import { siteConfig } from '../data/siteConfig';
 
 const TOKEN_STORAGE_KEY = 'reclaimo_jwt_token';
 const USER_STORAGE_KEY = 'reclaimo_auth_user';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+function apiUrl(url) {
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${API_BASE}${url}`;
+}
 
 const ReclaimoContext = createContext(null);
 
@@ -21,10 +27,14 @@ async function apiRequest(url, options = {}, token = null) {
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const resp = await fetch(url, { ...options, headers });
+  const resp = await fetch(apiUrl(url), { ...options, headers });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    const err = new Error(data.error || `Request failed (${resp.status})`);
+    const fallbackMsg =
+      resp.status === 404 && url.startsWith('/api/')
+        ? 'Backend API route returned 404. On live Netlify hosting, deploy the full reclaimo folder (with netlify.toml & netlify/functions) via Git/Netlify CLI instead of uploading only dist/, or set VITE_API_BASE_URL.'
+        : `Request failed (${resp.status})`;
+    const err = new Error(data.error || fallbackMsg);
     err.status = resp.status;
     throw err;
   }
@@ -44,7 +54,7 @@ export function ReclaimoProvider({ children }) {
 
   const [siteSettings, setSiteSettings] = useState({
     phoneDisplay: siteConfig.contact.phoneDisplay,
-    phoneTel: '+919876543210',
+    phoneTel: '+916207079618',
     whatsappNumber: siteConfig.contact.whatsappNumber,
     email: siteConfig.contact.email,
     supportEmail: siteConfig.contact.supportEmail,
@@ -55,6 +65,7 @@ export function ReclaimoProvider({ children }) {
   const [publicData, setPublicData] = useState({
     partners: [],
     aggregators: [],
+    careerOpenings: null,
     certificates: [],
   });
 
@@ -80,6 +91,7 @@ export function ReclaimoProvider({ children }) {
     notifications: [],
     contactQueries: [],
     careerApplications: [],
+    careerOpenings: [],
     sheetSyncLogs: [],
     messageLogs: [],
     sheetSchemas: [],
@@ -132,6 +144,8 @@ export function ReclaimoProvider({ children }) {
       employees: [],
       notifications: [],
       contactQueries: [],
+      careerApplications: [],
+      careerOpenings: [],
       sheetSyncLogs: [],
       messageLogs: [],
       sheetSchemas: [],
@@ -146,6 +160,7 @@ export function ReclaimoProvider({ children }) {
       setPublicData({
         partners: data.partners || [],
         aggregators: data.aggregators || [],
+        careerOpenings: Array.isArray(data.careerOpenings) ? data.careerOpenings : [],
         certificates: data.certificates || [],
       });
     } catch {
@@ -196,19 +211,63 @@ export function ReclaimoProvider({ children }) {
   refreshRefs.current = { refreshPublicData, refreshKitchenData, refreshAdminData };
 
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return undefined;
-    const es = new EventSource('/api/events');
-    es.addEventListener('update', () => {
+    let es;
+    let pollTimer;
+    let errorCount = 0;
+
+    const syncAll = () => {
       refreshRefs.current.refreshPublicData();
       refreshRefs.current.refreshKitchenData();
       refreshRefs.current.refreshAdminData();
-    });
-    return () => es.close();
+    };
+
+    const startPollingFallback = () => {
+      if (!pollTimer) {
+        pollTimer = setInterval(syncAll, 30000);
+      }
+    };
+
+    if (typeof EventSource !== 'undefined') {
+      es = new EventSource(apiUrl('/api/events'));
+      es.addEventListener('connected', (ev) => {
+        try {
+          const info = JSON.parse(ev.data || '{}');
+          if (info.serverless) {
+            es.close();
+            startPollingFallback();
+          }
+        } catch {
+          // ignore
+        }
+      });
+      es.addEventListener('update', syncAll);
+      es.onerror = () => {
+        errorCount += 1;
+        if (errorCount >= 2) {
+          es.close();
+          startPollingFallback();
+        }
+      };
+    } else {
+      startPollingFallback();
+    }
+
+    return () => {
+      if (es) es.close();
+      if (pollTimer) clearInterval(pollTimer);
+    };
   }, []);
 
   // =========================================================================
   // AUTH ACTIONS (STRICT CREDENTIAL VALIDATION + INVALID CREDENTIALS POPUP)
   // =========================================================================
+  const handleAuthFailure = (err, credentialTitle = 'Invalid Credentials') => {
+    const isServerIssue = !err?.status || err.status === 404 || err.status >= 500;
+    const title = isServerIssue ? 'API Connection Error' : credentialTitle;
+    setAuthErrorModal({ title, message: err.message });
+    showToast(title, err.message, 'error');
+  };
+
   const loginKitchenPassword = async (identifier, password) => {
     try {
       const data = await apiRequest('/api/auth/kitchen/login', {
@@ -223,8 +282,7 @@ export function ReclaimoProvider({ children }) {
       showToast(`Welcome, ${data.kitchen.name}!`, `Logged in as ${data.kitchen.id}`);
       return data.kitchen;
     } catch (err) {
-      setAuthErrorModal(err.message);
-      showToast('Invalid Credentials', err.message, 'error');
+      handleAuthFailure(err, 'Invalid Credentials');
       throw err;
     }
   };
@@ -238,8 +296,7 @@ export function ReclaimoProvider({ children }) {
       showToast('OTP Sent', `Verification OTP: ${data.demoOtp} (valid 5 mins)`, 'info');
       return data;
     } catch (err) {
-      setAuthErrorModal(err.message);
-      showToast('Account Not Found', err.message, 'error');
+      handleAuthFailure(err, 'Account Not Found');
       throw err;
     }
   };
@@ -258,8 +315,7 @@ export function ReclaimoProvider({ children }) {
       showToast(`Welcome, ${data.kitchen.name}!`, 'OTP verified successfully.');
       return data.kitchen;
     } catch (err) {
-      setAuthErrorModal(err.message);
-      showToast('Invalid OTP', err.message, 'error');
+      handleAuthFailure(err, 'Invalid OTP');
       throw err;
     }
   };
@@ -281,8 +337,7 @@ export function ReclaimoProvider({ children }) {
       );
       return data.kitchen;
     } catch (err) {
-      setAuthErrorModal(err.message);
-      showToast('Sign Up Failed', err.message, 'error');
+      handleAuthFailure(err, 'Sign Up Failed');
       throw err;
     }
   };
@@ -296,8 +351,7 @@ export function ReclaimoProvider({ children }) {
       showToast('Password Updated', data.message);
       return data;
     } catch (err) {
-      setAuthErrorModal(err.message);
-      showToast('Reset Failed', err.message, 'error');
+      handleAuthFailure(err, 'Reset Failed');
       throw err;
     }
   };
@@ -316,8 +370,7 @@ export function ReclaimoProvider({ children }) {
       showToast('Admin Logged In', `Welcome ${data.admin.name}`);
       return data.admin;
     } catch (err) {
-      setAuthErrorModal(err.message);
-      showToast('Invalid Admin Credentials', err.message, 'error');
+      handleAuthFailure(err, 'Invalid Admin Credentials');
       throw err;
     }
   };
@@ -610,6 +663,52 @@ export function ReclaimoProvider({ children }) {
     return data.employee;
   };
 
+  const adminAddCareerOpening = async (payload) => {
+    const data = await apiRequest(
+      '/api/admin/careers/openings',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+    await refreshAdminData();
+    await refreshPublicData();
+    showToast('Hiring Vacancy Published!', `${data.opening.title} is now live on Careers page.`);
+    return data.opening;
+  };
+
+  const adminUpdateCareerOpening = async (jobId, updates) => {
+    const data = await apiRequest(
+      `/api/admin/careers/openings/${encodeURIComponent(jobId)}`,
+      { method: 'PATCH', body: JSON.stringify(updates) },
+      token
+    );
+    await refreshAdminData();
+    await refreshPublicData();
+    showToast('Vacancy Updated', `${data.opening.title} (${data.opening.status}) synced live.`);
+    return data.opening;
+  };
+
+  const adminDeleteCareerOpening = async (jobId) => {
+    await apiRequest(
+      `/api/admin/careers/openings/${encodeURIComponent(jobId)}`,
+      { method: 'DELETE' },
+      token
+    );
+    await refreshAdminData();
+    await refreshPublicData();
+    showToast('Vacancy Removed', `${jobId} removed from Careers page.`, 'info');
+  };
+
+  const adminUpdateQueryStatus = async (queryId, status) => {
+    const data = await apiRequest(
+      `/api/admin/queries/${encodeURIComponent(queryId)}`,
+      { method: 'PATCH', body: JSON.stringify({ status }) },
+      token
+    );
+    await refreshAdminData();
+    showToast('Inquiry Updated', `${queryId} marked ${data.query.status}.`);
+    return data.query;
+  };
+
   const adminBroadcastMessage = async (payload) => {
     const data = await apiRequest(
       '/api/admin/notifications/broadcast',
@@ -675,6 +774,10 @@ export function ReclaimoProvider({ children }) {
         adminPayInvoice,
         adminIssueCertificate,
         adminAddEmployee,
+        adminAddCareerOpening,
+        adminUpdateCareerOpening,
+        adminDeleteCareerOpening,
+        adminUpdateQueryStatus,
         adminBroadcastMessage,
         resetDemoDatabase,
       }}

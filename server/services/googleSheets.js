@@ -80,6 +80,97 @@ export const SHEET_SCHEMAS = {
   ],
 };
 
+export function formatSheetRow(sheetName, item) {
+  switch (sheetName) {
+    case 'Kitchen_Signups':
+      return {
+        'Kitchen ID': item.id,
+        'Restaurant Name': item.name,
+        'Owner Name': item.ownerName || 'Kitchen Owner',
+        'Mobile Number': item.contact,
+        Email: item.email || '',
+        Location: item.location,
+        'GST No': item.gst || '',
+        'Rate (INR/L)': item.currentRate,
+        Status: item.status,
+        'Joined Date': item.joinedDate,
+      };
+    case 'Partner_Applications':
+      return {
+        'Application ID': item.id,
+        'Restaurant Name': item.restaurantName,
+        'Owner Name': item.ownerName,
+        'Mobile Number': item.phone,
+        Email: item.email || '',
+        'Area / City': item.area,
+        'Est. Monthly Volume': item.monthlyVolume,
+        'FSSAI No': item.fssaiNo || '',
+        'Approval Status': item.status,
+        'Submitted At': item.submittedAt,
+      };
+    case 'Pickup_Requests':
+      return {
+        'Pickup ID': item.id,
+        'Kitchen ID': item.kitchenId,
+        'Restaurant Name': item.restaurantName,
+        'Owner Name': item.ownerName || '',
+        'Mobile Number': item.mobile,
+        Address: item.address,
+        'Pickup Date': item.displayDate || item.pickupDate,
+        'Quantity (L)': item.quantity,
+        'Rate (INR/L)': item.rate,
+        Status: item.status,
+        Driver: item.driverName || '',
+        Remarks: item.remarks || '',
+      };
+    case 'Contact_Inquiries':
+      return {
+        'Query ID': item.id,
+        From: item.from,
+        'Phone Number': item.phone,
+        Subject: item.subject || '',
+        Message: item.message,
+        Status: item.status,
+        Timestamp: item.date,
+      };
+    case 'Issued_Certificates':
+      return {
+        'Certificate ID': item.id,
+        'Certificate Type': item.type,
+        'Kitchen ID': item.kitchenId,
+        'Restaurant Name': item.restaurantName,
+        Location: item.location,
+        Period: item.period,
+        'Litres Diverted': item.litersDiverted,
+        'CO2 Saved (kg)': item.co2SavedKg,
+        'Issue Date': item.issueDate,
+      };
+    case 'Career_Applications':
+      return {
+        'Application ID': item.id,
+        'Candidate Name': item.fullName,
+        Email: item.email,
+        'Phone Number': item.phone,
+        'Role Applied': item.roleTitle,
+        'Preferred City / State': item.cityState,
+        Experience: item.experience,
+        'Resume / Portfolio': item.resumeName || item.portfolioUrl || '',
+        'Applied At': item.appliedAt,
+      };
+    case 'Aggregator_Applications':
+      return {
+        'Application ID': item.id,
+        Name: item.name,
+        'Phone Number': item.number,
+        Place: item.place,
+        Status: item.status,
+        'Submitted At': item.submittedAt || item.joinedDate || '',
+      };
+    default:
+      return item;
+  }
+}
+
 export async function pushRowToGoogleSheet(sheetName, rowObj, recordId) {
   const db = getDb();
   const webhookUrl = (db.integrations?.googleSheetWebhookUrl || '').trim();
@@ -103,12 +194,20 @@ export async function pushRowToGoogleSheet(sheetName, rowObj, recordId) {
         body: JSON.stringify({ sheetName, headers, row: rowObj }),
         redirect: 'follow',
       });
-      if (response.ok) {
+      const text = await response.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // Non-JSON response
+      }
+      const isHtmlAuth = text.includes('ServiceLogin') || text.includes('accounts.google.com');
+      if (response.ok && !isHtmlAuth && (parsed === null || parsed.ok !== false)) {
         logEntry.syncStatus = 'Synced Live';
-        logEntry.details = `Appended to tab "${sheetName}"`;
+        logEntry.details = `${parsed?.mode === 'updated' ? 'Updated' : 'Appended'} in tab "${sheetName}"`;
       } else {
         logEntry.syncStatus = 'Webhook Error';
-        logEntry.details = `HTTP ${response.status}`;
+        logEntry.details = parsed?.error || (isHtmlAuth ? 'Google Auth required (set Who has access: Anyone)' : `HTTP ${response.status}`);
       }
     } catch (err) {
       logEntry.syncStatus = 'Webhook Error';
@@ -127,98 +226,23 @@ export function buildSheetRowsFromDb(sheetName) {
   const db = getDb();
   switch (sheetName) {
     case 'Kitchen_Signups':
-      return db.kitchens.map((k) => ({
-        'Kitchen ID': k.id,
-        'Restaurant Name': k.name,
-        'Owner Name': k.ownerName,
-        'Mobile Number': k.contact,
-        Email: k.email,
-        Location: k.location,
-        'GST No': k.gst || '',
-        'Rate (INR/L)': k.currentRate,
-        Status: k.status,
-        'Joined Date': k.joinedDate,
-      }));
+      return db.kitchens.map((k) => formatSheetRow('Kitchen_Signups', k));
     case 'Partner_Applications':
-      return db.partnerApplications.map((a) => ({
-        'Application ID': a.id,
-        'Restaurant Name': a.restaurantName,
-        'Owner Name': a.ownerName,
-        'Mobile Number': a.phone,
-        Email: a.email || '',
-        'Area / City': a.area,
-        'Est. Monthly Volume': a.monthlyVolume,
-        'FSSAI No': a.fssaiNo || '',
-        'Approval Status': a.status,
-        'Submitted At': a.submittedAt,
-      }));
+      return db.partnerApplications.map((a) => formatSheetRow('Partner_Applications', a));
     case 'Pickup_Requests':
-      return db.pickups.map((p) => ({
-        'Pickup ID': p.id,
-        'Kitchen ID': p.kitchenId,
-        'Restaurant Name': p.restaurantName,
-        'Owner Name': p.ownerName || '',
-        'Mobile Number': p.mobile,
-        Address: p.address,
-        'Pickup Date': p.displayDate || p.pickupDate,
-        'Quantity (L)': p.quantity,
-        'Rate (INR/L)': p.rate,
-        Status: p.status,
-        Driver: p.driverName || '',
-        Remarks: p.remarks || '',
-      }));
+      return db.pickups.map((p) => formatSheetRow('Pickup_Requests', p));
     case 'Contact_Inquiries':
-      return db.contactQueries.map((q) => ({
-        'Query ID': q.id,
-        From: q.from,
-        'Phone Number': q.phone,
-        Subject: q.subject || '',
-        Message: q.message,
-        Status: q.status,
-        Timestamp: q.date,
-      }));
+      return db.contactQueries.map((q) => formatSheetRow('Contact_Inquiries', q));
     case 'Issued_Certificates':
-      return db.certificates.map((c) => ({
-        'Certificate ID': c.id,
-        'Certificate Type': c.type,
-        'Kitchen ID': c.kitchenId,
-        'Restaurant Name': c.restaurantName,
-        Location: c.location,
-        Period: c.period,
-        'Litres Diverted': c.litersDiverted,
-        'CO2 Saved (kg)': c.co2SavedKg,
-        'Issue Date': c.issueDate,
-      }));
+      return db.certificates.map((c) => formatSheetRow('Issued_Certificates', c));
     case 'Career_Applications':
-      return (db.careerApplications || []).map((c) => ({
-        'Application ID': c.id,
-        'Candidate Name': c.fullName,
-        Email: c.email,
-        'Phone Number': c.phone,
-        'Role Applied': c.roleTitle,
-        'Preferred City / State': c.cityState,
-        Experience: c.experience,
-        'Resume / Portfolio': c.resumeName || c.portfolioUrl || '',
-        'Applied At': c.appliedAt,
-      }));
+      return (db.careerApplications || []).map((c) => formatSheetRow('Career_Applications', c));
     case 'Aggregator_Applications': {
-      const pendingOrReviewed = (db.aggregatorApplications || []).map((a) => ({
-        'Application ID': a.id,
-        Name: a.name,
-        'Phone Number': a.number,
-        Place: a.place,
-        Status: a.status,
-        'Submitted At': a.submittedAt,
-      }));
+      const pendingOrReviewed = (db.aggregatorApplications || []).map((a) =>
+        formatSheetRow('Aggregator_Applications', a)
+      );
       if (pendingOrReviewed.length > 0) return pendingOrReviewed;
-      return (db.aggregators || []).map((a) => ({
-        'Application ID': a.id,
-        Name: a.name,
-        'Phone Number': a.number,
-        Place: a.place,
-        Status: a.status,
-        'Submitted At': a.joinedDate || '',
-      }));
+      return (db.aggregators || []).map((a) => formatSheetRow('Aggregator_Applications', a));
     }
     default:
       return [];

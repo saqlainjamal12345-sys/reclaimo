@@ -13,13 +13,21 @@ import {
 import ReclaimoLogo from './ReclaimoLogo';
 import { Link, useRouter } from '../context/RouterContext';
 import { useReclaimo } from '../context/ReclaimoContext';
+import {
+  buildOfficialWhatsAppUrl,
+  DEFAULT_PHONE_DISPLAY,
+  DEFAULT_PHONE_TEL,
+} from '../utils/whatsapp';
 
 export default function Navbar() {
   const { currentPath, navigate } = useRouter();
   const { authUser, siteSettings } = useReclaimo();
-  const phoneTelHref = `tel:${siteSettings.phoneTel || '+919876543210'}`;
-  const phoneDisplay = siteSettings.phoneDisplay || '+91 98765 43210';
-  const waHref = `https://wa.me/${siteSettings.whatsappNumber || '919876543210'}?text=Hello%20Reclaimo%20Sustainable%20Energy%20Team%2C%20please%20schedule%20a%20UCO%20pickup.`;
+  const phoneTelHref = `tel:${siteSettings.phoneTel || DEFAULT_PHONE_TEL}`;
+  const phoneDisplay = siteSettings.phoneDisplay || DEFAULT_PHONE_DISPLAY;
+  const waHref = buildOfficialWhatsAppUrl(
+    siteSettings.whatsappNumber,
+    'Namaste Reclaimo Sustainable Energy Team! Please help us schedule a Used Cooking Oil (UCO) pickup.'
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
   const navRef = useRef(null);
@@ -245,28 +253,32 @@ export default function Navbar() {
               )}
             </div>
 
+            <Link to="/careers" className={navLinkClass('/careers')}>
+              Careers
+            </Link>
+
             <Link to="/contact" className={navLinkClass('/contact')}>
               Contact
             </Link>
           </nav>
 
-          {/* Desktop Action Buttons */}
-          <div className="hidden shrink-0 items-center gap-2.5 md:flex">
+          {/* Desktop Action Buttons — Symmetrical, Readable & Well-Organized */}
+          <div className="hidden shrink-0 items-center gap-3 md:flex">
             <a
               href={phoneTelHref}
               title={`Call ${phoneDisplay} on Phone Dialer`}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2A5C44] bg-[#10241B] px-3 py-2 text-xs font-bold text-[#F3F7F4] transition hover:border-[#FDCB04] hover:text-[#FDCB04]"
+              className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-[#3A9D23]/70 bg-[#102B1C] px-4 text-sm font-bold tracking-wide text-white shadow-sm transition hover:border-[#FDCB04] hover:text-[#FDCB04] tabular-nums"
             >
-              <Phone className="h-3.5 w-3.5 text-[#5BB42D]" />
+              <Phone className="h-4 w-4 shrink-0 text-[#5BB42D]" />
               <span>{phoneDisplay}</span>
             </a>
 
             <button
               type="button"
               onClick={() => navigate('/pickup')}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FDCB04] px-4 py-2.5 text-sm font-bold text-[#07110D] shadow-sm transition hover:bg-[#E5B600] focus:outline-none focus:ring-2 focus:ring-[#5BB42D]"
+              className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FDCB04] px-4 text-sm font-extrabold text-[#07110D] shadow-sm transition hover:bg-[#E5B600] focus:outline-none focus:ring-2 focus:ring-[#5BB42D]"
             >
-              <CalendarCheck className="h-4 w-4" />
+              <CalendarCheck className="h-4 w-4 shrink-0" />
               <span>Schedule Pickup</span>
             </button>
           </div>

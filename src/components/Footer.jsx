@@ -12,16 +12,20 @@ import ReclaimoLogo from './ReclaimoLogo';
 import { Link } from '../context/RouterContext';
 import { useReclaimo } from '../context/ReclaimoContext';
 import { siteConfig } from '../data/siteConfig';
+import { buildOfficialWhatsAppUrl, DEFAULT_PHONE_TEL } from '../utils/whatsapp';
 
 export default function Footer() {
   const { brand, contact, requiredDocuments } = siteConfig;
   const { siteSettings } = useReclaimo();
   const [selectedDoc, setSelectedDoc] = useState(null);
   const livePhoneDisplay = siteSettings.phoneDisplay || contact.phoneDisplay;
-  const livePhoneHref = `tel:${siteSettings.phoneTel || '+919876543210'}`;
+  const livePhoneHref = `tel:${siteSettings.phoneTel || DEFAULT_PHONE_TEL}`;
   const liveEmail = siteSettings.email || contact.email;
   const liveAddress = siteSettings.officeAddress || contact.officeAddress;
-  const liveWaHref = `https://wa.me/${siteSettings.whatsappNumber || '919876543210'}?text=Hello%20Reclaimo%20Sustainable%20Energy%20Dispatch`;
+  const liveWaHref = buildOfficialWhatsAppUrl(
+    siteSettings.whatsappNumber,
+    'Namaste Reclaimo Sustainable Energy Dispatch Desk! We would like to connect regarding UCO collection or compliance.'
+  );
 
   return (
     <footer className="no-print border-t-4 border-[#FDCB04] bg-[#060E0A] pb-16 text-[#B7C9BF] sm:pb-0">

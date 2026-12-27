@@ -2,18 +2,13 @@ import React from 'react';
 import { CalendarCheck, Handshake, PhoneCall, ShieldCheck } from 'lucide-react';
 import { Link } from '../context/RouterContext';
 import { siteConfig } from '../data/siteConfig';
+import HeroBackdrop from './HeroBackdrop';
 
 export default function FinalCTASection() {
   return (
     <section className="relative overflow-hidden border-t border-[#25523C] bg-[#07110D] py-16 text-white sm:py-20">
-      {/* Refinery Silhouette Backdrop */}
-      <img
-        src="/images/refinery-silhouette.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 right-0 max-h-60 w-full object-cover object-bottom opacity-10 invert"
-      />
-      <div className="industrial-stripe absolute left-0 top-0 h-1.5 w-full" aria-hidden="true" />
+      <HeroBackdrop />
+      <div className="absolute left-0 top-0 h-px w-full bg-gradient-to-r from-transparent via-[#FDCB04]/45 to-transparent" aria-hidden="true" />
 
       <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
         <span className="inline-flex items-center gap-2 rounded-full border border-[#FDCB04]/45 bg-[#3A2E07] px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-[#FDCB04]">

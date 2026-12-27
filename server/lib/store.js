@@ -1,11 +1,28 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword } from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const IS_SERVERLESS = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL
+);
+
+function resolveSeedDbPath() {
+  const candidates = [
+    path.join(__dirname, '..', 'data', 'db.json'),
+    path.join(process.cwd(), 'server', 'data', 'db.json'),
+    path.join(process.env.LAMBDA_TASK_ROOT || process.cwd(), 'server', 'data', 'db.json'),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+}
+
+const SEED_DB_PATH = resolveSeedDbPath();
+const DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'reclaimo-data')
+  : path.join(__dirname, '..', 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 
 function buildInitialData() {
@@ -13,17 +30,17 @@ function buildInitialData() {
     adminAccount: {
       id: 'ADMIN-01',
       name: 'Reclaimo Sustainable Energy Admin',
-      email: 'admin@reclaimo.in',
-      passwordHash: hashPassword('Reclaimo@2026'),
+      email: 'reclaimo.energy@gmail.com',
+      passwordHash: hashPassword('Athreya@62070'),
       updatedAt: new Date().toISOString(),
     },
 
     siteSettings: {
-      phoneDisplay: '+91 98765 43210',
-      phoneTel: '+919876543210',
-      whatsappNumber: '919876543210',
-      email: 'pickups@reclaimo.in',
-      supportEmail: 'compliance@reclaimo.in',
+      phoneDisplay: '+91 62070 79618',
+      phoneTel: '+916207079618',
+      whatsappNumber: '916207079618',
+      email: 'reclaimo.energy@gmail.com',
+      supportEmail: 'reclaimo.energy@gmail.com',
       officeAddress: 'Pan-India Operations & National Dispatch Hub, New Delhi, India',
       defaultRatePerLitre: 35,
     },
@@ -32,7 +49,7 @@ function buildInitialData() {
       googleSheetWebhookUrl: '',
       googleSheetName: 'Reclaimo Operations Master Sheet',
       brevoApiKey: '',
-      brevoSenderEmail: 'noreply@reclaimo.in',
+      brevoSenderEmail: 'reclaimo.energy@gmail.com',
       brevoSenderName: 'Reclaimo Sustainable Energy',
       telegramBotToken: '',
       telegramChatId: '',
@@ -61,7 +78,7 @@ function buildInitialData() {
         name: 'XYZ Restaurant',
         ownerName: 'Rajesh Rawat',
         location: 'Rajpur Road, Dehradun',
-        contact: '+91 9876543210',
+        contact: '+91 9412055667',
         email: 'kitchen@xyzrestaurant.in',
         passwordHash: hashPassword('Kitchen@123'),
         gst: '05AAACX1234M1Z5',
@@ -154,7 +171,7 @@ function buildInitialData() {
         kitchenId: 'KCHN-00123',
         restaurantName: 'XYZ Restaurant',
         ownerName: 'Rajesh Rawat',
-        mobile: '+91 9876543210',
+        mobile: '+91 9412055667',
         address: 'Rajpur Road, Dehradun',
         pickupDate: '2025-07-12',
         displayDate: '12 Jul 2025',
@@ -172,7 +189,7 @@ function buildInitialData() {
         kitchenId: 'KCHN-00123',
         restaurantName: 'XYZ Restaurant',
         ownerName: 'Rajesh Rawat',
-        mobile: '+91 9876543210',
+        mobile: '+91 9412055667',
         address: 'Rajpur Road, Dehradun',
         pickupDate: '2025-08-18',
         displayDate: '18 Aug 2025',
@@ -190,7 +207,7 @@ function buildInitialData() {
         kitchenId: 'KCHN-00123',
         restaurantName: 'XYZ Restaurant',
         ownerName: 'Rajesh Rawat',
-        mobile: '+91 9876543210',
+        mobile: '+91 9412055667',
         address: 'Rajpur Road, Dehradun',
         pickupDate: '2025-09-22',
         displayDate: '22 Sep 2025',
@@ -208,7 +225,7 @@ function buildInitialData() {
         kitchenId: 'KCHN-00123',
         restaurantName: 'XYZ Restaurant',
         ownerName: 'Rajesh Rawat',
-        mobile: '+91 9876543210',
+        mobile: '+91 9412055667',
         address: 'Rajpur Road, Dehradun',
         pickupDate: '2025-10-10',
         displayDate: '10 Oct 2025',
@@ -226,7 +243,7 @@ function buildInitialData() {
         kitchenId: 'KCHN-00123',
         restaurantName: 'XYZ Restaurant',
         ownerName: 'Rajesh Rawat',
-        mobile: '+91 9876543210',
+        mobile: '+91 9412055667',
         address: 'Rajpur Road, Dehradun',
         pickupDate: '2025-10-25',
         displayDate: '25 Oct 2025',
@@ -508,11 +525,80 @@ function buildInitialData() {
 
     aggregatorApplications: [],
 
+    careerOpenings: [
+      {
+        id: 'JOB-101',
+        title: 'Fleet & Route Operations Coordinator',
+        department: 'Logistics & Supply Chain',
+        location: 'Varanasi & Lucknow, UP',
+        type: 'Full-Time',
+        experience: '2–5 Years',
+        summary: 'Coordinate daily sealed UCO drum pickup routes, driver dispatch SLAs, and partner kitchen scheduling.',
+        status: 'Open',
+        postedAt: '2026-12-01',
+      },
+      {
+        id: 'JOB-102',
+        title: 'B2B Hospitality Partnerships Manager',
+        department: 'Partner Growth',
+        location: 'Pan-India (Delhi NCR / Mumbai / Bengaluru)',
+        type: 'Full-Time',
+        experience: '3–6 Years',
+        summary: 'Onboard multi-city hotel chains, sweet houses, QSR brands, and cloud kitchens into our RUCO network.',
+        status: 'Open',
+        postedAt: '2026-12-02',
+      },
+      {
+        id: 'JOB-103',
+        title: 'Biodiesel Quality & TPC Lab Chemist',
+        department: 'Quality & Refining',
+        location: 'Regional Bio-Refinery Hubs (Pan-India)',
+        type: 'Full-Time',
+        experience: '1–4 Years',
+        summary: 'Perform FFA, moisture, TPC, and IS 15607 fuel parameter testing across incoming UCO batches.',
+        status: 'Open',
+        postedAt: '2026-12-03',
+      },
+      {
+        id: 'JOB-104',
+        title: 'Field Collection & Kitchen Audit Executive',
+        department: 'Field Operations',
+        location: 'Multiple Cities (Varanasi / Dehradun / Jaipur)',
+        type: 'Full-Time',
+        experience: '1–3 Years',
+        summary: 'Execute clean drum swaps, digital weighing slips, and on-site TPC probes at partner restaurants.',
+        status: 'Open',
+        postedAt: '2026-12-04',
+      },
+      {
+        id: 'JOB-105',
+        title: 'FSSAI RUCO Compliance & ESG Analyst',
+        department: 'Compliance & Legal',
+        location: 'Hybrid / Pan-India',
+        type: 'Full-Time',
+        experience: '2–4 Years',
+        summary: 'Manage state PCB authorizations, RUCO audits, and enterprise carbon-savings reports.',
+        status: 'Open',
+        postedAt: '2026-12-05',
+      },
+      {
+        id: 'JOB-106',
+        title: 'IoT & Full-Stack Operations Engineer',
+        department: 'Engineering',
+        location: 'Remote / Pan-India',
+        type: 'Full-Time',
+        experience: '2–5 Years',
+        summary: 'Scale our Kitchen Dashboard, Admin Dispatch Console, automated Google/ERP pipelines, and smart drum sensors.',
+        status: 'Open',
+        postedAt: '2026-12-06',
+      },
+    ],
+
     contactQueries: [
       {
         id: 'QRY-201',
         from: 'KCHN-00123 • XYZ Restaurant',
-        phone: '+91 9876543210',
+        phone: '+91 9412055667',
         subject: 'Additional 50L Sealed Drum Request',
         message:
           'We have a weekend catering order—please send one extra 50L drum with the upcoming van.',
@@ -534,14 +620,22 @@ export function getDb() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-  if (!fs.existsSync(DB_PATH)) {
+  const sourcePath = fs.existsSync(DB_PATH)
+    ? DB_PATH
+    : fs.existsSync(SEED_DB_PATH)
+    ? SEED_DB_PATH
+    : '';
+  if (!sourcePath) {
     dbCache = buildInitialData();
     saveDb(dbCache);
     return dbCache;
   }
   try {
-    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    const raw = fs.readFileSync(sourcePath, 'utf8');
     dbCache = { ...buildInitialData(), ...JSON.parse(raw) };
+    if (IS_SERVERLESS && !fs.existsSync(DB_PATH)) {
+      saveDb(dbCache);
+    }
     return dbCache;
   } catch {
     dbCache = buildInitialData();

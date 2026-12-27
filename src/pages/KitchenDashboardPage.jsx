@@ -30,6 +30,7 @@ import ReclaimoLogo from '../components/ReclaimoLogo';
 import { useReclaimo } from '../context/ReclaimoContext';
 import { downloadCertificatePDF, downloadCSVExcel, downloadHistoryPDF, downloadInvoicePDF } from '../utils/exports';
 import CertificatePreviewModal from '../components/CertificatePreviewModal';
+import { buildOfficialWhatsAppUrl, DEFAULT_PHONE_TEL } from '../utils/whatsapp';
 
 const sidebarItems = [
   { id: 'overview', label: 'Dashboard (Home)', icon: LayoutDashboard },
@@ -322,7 +323,7 @@ export default function KitchenDashboardPage() {
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="kitchen@xyzrestaurant.in or +91 9876543210"
+                      placeholder="kitchen@xyzrestaurant.in or +91 62070 79618"
                       className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-4 py-3 text-sm text-white placeholder-[#7C9889] outline-none focus:border-[#FDCB04]"
                     />
                   </div>
@@ -528,10 +529,11 @@ export default function KitchenDashboardPage() {
   const latestTracked = kitchenPickups[0];
   const maxLiters = Math.max(...monthlySeries.map((m) => m.liters), 100);
   const maxCo2 = Math.max(...monthlySeries.map((m) => m.co2Kg), 250);
-  const phoneHref = `tel:${siteSettings.phoneTel || '+919876543210'}`;
-  const waHref = `https://wa.me/${siteSettings.whatsappNumber || '919876543210'}?text=Hi%20Reclaimo%20Sustainable%20Energy%20Support%20from%20${encodeURIComponent(
-    activeKitchen.name
-  )}`;
+  const phoneHref = `tel:${siteSettings.phoneTel || DEFAULT_PHONE_TEL}`;
+  const waHref = buildOfficialWhatsAppUrl(
+    siteSettings.whatsappNumber,
+    `Namaste Reclaimo Sustainable Energy Support Team! Inquiry from partner kitchen: ${activeKitchen.name} (${activeKitchen.id}).`
+  );
 
   return (
     <div className="min-h-screen bg-[#0B1912] text-[#F3F7F4]">

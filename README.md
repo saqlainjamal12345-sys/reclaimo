@@ -27,34 +27,34 @@ npm start
 
 ---
 
-## 2. Default Credentials & Strict Validation
+## 2. Authentication & Credential Management
 
-All logins verify hashed credentials against the backend database (`server/data/db.json`) and show an **Invalid Credentials** popup if incorrect.
+All logins verify hashed credentials against the backend database (`server/data/db.json`) and show a validation popup if incorrect.
 
 - **Admin Command Panel (`/#/admin`):**
-  - Email: `admin@reclaimo.in`
-  - Default Password: `Reclaimo@2026`
-  - **Set/Change Admin Password & Email:** Log into Admin Panel -> **Admin Password & Site** tab.
+  - Authorized Admin Email: `reclaimo.energy@gmail.com` (update email/password anytime inside **Admin Password & Site** tab).
 - **Kitchen Partner Dashboard (`/#/dashboard`):**
   - Demo Kitchen (`KCHN-00123` • XYZ Restaurant): `kitchen@xyzrestaurant.in` / `Kitchen@123`
   - **New Kitchen Sign Up:** Any restaurant can create a new account with their own password via **New Kitchen Sign Up** (syncs to `Kitchen_Signups` sheet automatically) or via OTP Login / Forgot Password.
 
 ---
 
-## 3. Connect Your Google Sheet (5 Separate Named Tabs)
+## 3. Connect Your Google Sheet (7 Separate Named Tabs)
 
-All customer submissions automatically route into **5 separate named tabs** inside your Google Spreadsheet:
+All customer submissions automatically route into **7 separate named tabs** inside your Google Spreadsheet:
 1. `Kitchen_Signups`
 2. `Partner_Applications`
 3. `Pickup_Requests`
 4. `Contact_Inquiries`
 5. `Issued_Certificates`
+6. `Career_Applications`
+7. `Aggregator_Applications`
 
 **60-Second Setup:**
 1. Open [sheets.new](https://sheets.new) -> **Extensions -> Apps Script**.
-2. Paste the code from `google-apps-script/Code.gs` (also copyable inside Admin Panel -> **Google Sheets (5 Tabs)**).
+2. Paste the code from `google-apps-script/Code.gs` and click Save.
 3. Click **Deploy -> New deployment -> Web app** (`Execute as: Me`, `Who has access: Anyone`).
-4. Paste the generated Web App URL into **Admin Panel -> Google Sheets (5 Tabs)** and click **Save Sheet Webhook URL** -> **Push All 5 Sheets Now**.
+4. Paste the generated Web App URL into **Admin Panel -> Google Sheets (7 Tabs)** and click **Save Sheet Webhook URL** -> **Push All 7 Sheets Now**.
 
 ---
 
@@ -68,8 +68,13 @@ When Admin approves a **Pickup Request** or **Partner Application**, confirmatio
 
 ---
 
-## 5. Call Now Dialer & Hosting (Hostinger / AWS / DigitalOcean)
+## 5. Live Hosting (Netlify Functions, Render, Hostinger, AWS, DigitalOcean)
 
-- Update your live dispatch phone number anytime in **Admin Panel -> Admin Password & Site** (`Phone Number`). Every **Call** button across the site uses `tel:` links so mobile and desktop dialers pre-fill your number automatically.
-- Production MySQL 8.0 schema is provided in `server/schema.sql`.
-- Set environment variable `RECLAIMO_AUTH_SECRET` and `PORT` on Hostinger Cloud, AWS EC2, or DigitalOcean App Platform and run `npm run build && npm start`.
+- **Important:** Do **NOT** upload only the static `dist/` folder via drag-and-drop without the backend — otherwise `/api/*` calls will return `404`.
+- **Option A — Netlify Full-Stack via Git or Netlify CLI (`netlify.toml` + `netlify/functions/api.mjs`):**
+  - Connect your repo to Netlify (Build command: `npm run build`, Publish directory: `dist`, Functions directory: `netlify/functions`), OR run `npx netlify-cli deploy --prod` from inside `reclaimo/`.
+  - `netlify.toml` automatically routes `/api/*` to Netlify Functions (`netlify/functions/api.mjs`) and bundles `server/**`. *(Note: Netlify Functions use ephemeral `/tmp` storage between cold starts, while all form entries and updates continue pushing live to Google Sheets.)*
+- **Option B — Persistent Stateful Full-Stack Server (`render.yaml` / Hostinger / DigitalOcean / AWS):**
+  - Deploy `reclaimo/` on Render (1-click via `render.yaml`), Hostinger Node.js, AWS EC2, or DigitalOcean App Platform (`npm install && npm run build && npm start`).
+  - Set `RECLAIMO_AUTH_SECRET` and `PORT` environment variables. Optionally deploy frontend on Netlify with `VITE_API_BASE_URL=https://your-backend-url.onrender.com`.
+- Production MySQL 8.0 schema is also provided in `server/schema.sql`.

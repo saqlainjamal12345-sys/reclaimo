@@ -19,16 +19,22 @@ import {
   KeyRound,
   Table2,
   MessageSquareText,
-  Copy,
   RefreshCw,
   AlertCircle,
   ExternalLink,
   Settings,
+  Briefcase,
+  Trash2,
 } from 'lucide-react';
 import { useReclaimo } from '../context/ReclaimoContext';
 import { siteConfig } from '../data/siteConfig';
 import { downloadCertificatePDF, downloadCSVExcel, downloadInvoicePDF } from '../utils/exports';
 import RazorpayModal from '../components/RazorpayModal';
+import {
+  buildOfficialWhatsAppUrl,
+  DEFAULT_PHONE_DISPLAY,
+  DEFAULT_WHATSAPP_NUMBER,
+} from '../utils/whatsapp';
 
 const adminTabs = [
   { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
@@ -39,33 +45,11 @@ const adminTabs = [
   { id: 'certificates', label: 'Certificates', icon: Award },
   { id: 'sheets', label: 'Google Sheets (7 Tabs)', icon: Table2 },
   { id: 'messaging', label: 'Free Messaging APIs', icon: MessageSquareText },
-  { id: 'employees', label: 'Staff & Careers', icon: Users },
+  { id: 'careers', label: 'Careers & Hiring', icon: Briefcase },
+  { id: 'employees', label: 'Staff', icon: Users },
   { id: 'analytics', label: 'Reports', icon: BarChart3 },
   { id: 'security', label: 'Admin Password & Site', icon: Settings },
 ];
-
-const APPS_SCRIPT_CODE = `function doPost(e) {
-  var payload = JSON.parse(e.postData.contents);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheetName = payload.sheetName || 'Reclaimo_Records';
-  var headers = payload.headers || Object.keys(payload.row || {});
-  var rowObj = payload.row || {};
-  var sheet = ss.getSheetByName(sheetName);
-  if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
-    sheet.appendRow(headers);
-    var r = sheet.getRange(1, 1, 1, headers.length);
-    r.setBackground('#0B0F0D').setFontColor('#FDCB04').setFontWeight('bold');
-    sheet.setFrozenRows(1);
-  }
-  sheet.appendRow(headers.map(function(h){ return rowObj[h] ?? ''; }));
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, sheetName: sheetName }))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-function doGet() {
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, service: 'Reclaimo Bridge' }))
-    .setMimeType(ContentService.MimeType.JSON);
-}`;
 
 export default function AdminPanelPage() {
   const {
@@ -88,6 +72,10 @@ export default function AdminPanelPage() {
     adminPayInvoice,
     adminIssueCertificate,
     adminAddEmployee,
+    adminAddCareerOpening,
+    adminUpdateCareerOpening,
+    adminDeleteCareerOpening,
+    adminUpdateQueryStatus,
     adminBroadcastMessage,
     showToast,
   } = useReclaimo();
@@ -122,7 +110,7 @@ export default function AdminPanelPage() {
   // Messaging API Draft
   const [apiDraft, setApiDraft] = useState({
     brevoApiKey: '',
-    brevoSenderEmail: 'noreply@reclaimo.in',
+    brevoSenderEmail: 'reclaimo.energy@gmail.com',
     telegramBotToken: '',
     telegramChatId: '',
     callmebotApiKey: '',
@@ -144,6 +132,16 @@ export default function AdminPanelPage() {
     vehicle: 'UP65 CC 4567',
     phone: '',
     status: 'Active',
+  });
+
+  // New Career Vacancy Form (Admin Hiring Control)
+  const [jobForm, setJobForm] = useState({
+    title: '',
+    department: 'Field Operations',
+    location: 'Pan-India',
+    type: 'Full-Time',
+    experience: '1–3 Years',
+    summary: '',
   });
 
   // Security & Site Settings Draft
@@ -168,7 +166,7 @@ export default function AdminPanelPage() {
       setWebhookDraft(adminData.integrations.googleSheetWebhookUrl || '');
       setApiDraft({
         brevoApiKey: adminData.integrations.brevoApiKey || '',
-        brevoSenderEmail: adminData.integrations.brevoSenderEmail || 'noreply@reclaimo.in',
+        brevoSenderEmail: adminData.integrations.brevoSenderEmail || 'reclaimo.energy@gmail.com',
         telegramBotToken: adminData.integrations.telegramBotToken || '',
         telegramChatId: adminData.integrations.telegramChatId || '',
         callmebotApiKey: adminData.integrations.callmebotApiKey || '',
@@ -186,9 +184,9 @@ export default function AdminPanelPage() {
 
   useEffect(() => {
     setSiteDraft({
-      phoneDisplay: siteSettings.phoneDisplay || '+91 98765 43210',
-      whatsappNumber: siteSettings.whatsappNumber || '919876543210',
-      email: siteSettings.email || 'pickups@reclaimo.in',
+      phoneDisplay: siteSettings.phoneDisplay || DEFAULT_PHONE_DISPLAY,
+      whatsappNumber: siteSettings.whatsappNumber || DEFAULT_WHATSAPP_NUMBER,
+      email: siteSettings.email || 'reclaimo.energy@gmail.com',
       officeAddress: siteSettings.officeAddress || '',
       defaultRatePerLitre: siteSettings.defaultRatePerLitre || 35,
     });
@@ -218,6 +216,7 @@ export default function AdminPanelPage() {
   const aggregators = adminData.aggregators || [];
   const aggregatorApps = adminData.aggregatorApplications || [];
   const careerApps = adminData.careerApplications || [];
+  const careerOpenings = adminData.careerOpenings || [];
   const invoices = adminData.invoices || [];
   const certificates = adminData.certificates || [];
   const employees = adminData.employees || [];
@@ -294,7 +293,7 @@ export default function AdminPanelPage() {
                 <input
                   type="email"
                   required
-                  placeholder="admin@reclaimo.in"
+                  placeholder="Enter email id"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-4 py-3 text-sm text-white outline-none focus:border-[#FDCB04]"
@@ -322,26 +321,6 @@ export default function AdminPanelPage() {
                 {loggingIn ? 'Authenticating...' : 'Sign In to Admin Panel'}
               </button>
             </form>
-
-            <div className="mt-5 rounded-xl border border-[#25523C] bg-[#07110D] p-3.5 text-xs text-[#C4D6CA]">
-              <p className="font-bold text-[#FDCB04]">Default Initial Admin Credentials:</p>
-              <p className="mt-1 font-mono">Email: admin@reclaimo.in</p>
-              <p className="font-mono">Password: Reclaimo@2026</p>
-              <p className="mt-1 text-[11px] text-[#94B0A0]">
-                You can change the Admin Email &amp; Password anytime inside <strong>Admin Password &amp; Site</strong> tab.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail('admin@reclaimo.in');
-                  setLoginPassword('Reclaimo@2026');
-                  setLoginError('');
-                }}
-                className="mt-2.5 w-full rounded-lg border border-[#3A9D23] bg-[#102B1C] py-1.5 font-bold text-[#6CE64E] hover:bg-[#3A9D23] hover:text-white"
-              >
-                Fill Default Admin Credentials
-              </button>
-            </div>
           </div>
         </div>
       </section>
@@ -392,7 +371,7 @@ export default function AdminPanelPage() {
             {careerApps.length > 0 && (
               <button
                 type="button"
-                onClick={() => setActiveTab('employees')}
+                onClick={() => setActiveTab('careers')}
                 className="rounded-xl border border-[#25523C] bg-[#0E2018] px-3 py-1.5 text-xs font-bold text-[#6CE64E]"
               >
                 {careerApps.length} Job Applicant(s)
@@ -481,13 +460,33 @@ export default function AdminPanelPage() {
                 Recent Contact &amp; Kitchen Support Queries ({contactQueries.length})
               </h2>
               <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {contactQueries.slice(0, 4).map((q) => (
+                {contactQueries.slice(0, 6).map((q) => (
                   <div key={q.id} className="rounded-xl border border-[#25523C] bg-[#07110D] p-4 text-xs">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <strong className="text-sm text-white">{q.from}</strong>
-                      <span className="rounded-full border border-[#3A9D23]/40 bg-[#102B1C] px-2.5 py-0.5 font-bold text-[#6CE64E]">
-                        {q.status}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 font-bold ${
+                            q.status === 'Resolved'
+                              ? 'border-[#3A9D23]/40 bg-[#102B1C] text-[#6CE64E]'
+                              : 'border-[#FDCB04]/40 bg-[#3A2E07] text-[#FDCB04]'
+                          }`}
+                        >
+                          {q.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            adminUpdateQueryStatus(
+                              q.id,
+                              q.status === 'Resolved' ? 'Open' : 'Resolved'
+                            )
+                          }
+                          className="rounded-lg border border-[#25523C] bg-[#0E2018] px-2 py-0.5 text-[11px] font-semibold text-[#D7E6DC] hover:border-[#FDCB04] hover:text-[#FDCB04]"
+                        >
+                          {q.status === 'Resolved' ? 'Reopen' : 'Mark Resolved'}
+                        </button>
+                      </div>
                     </div>
                     <p className="mt-1 font-semibold text-[#FDCB04]">
                       {q.subject} • {q.phone}
@@ -612,9 +611,10 @@ export default function AdminPanelPage() {
                             </>
                           )}
                           <a
-                            href={`https://wa.me/${String(p.mobile || '').replace(/\D/g, '')}?text=${encodeURIComponent(
+                            href={buildOfficialWhatsAppUrl(
+                              p.mobile || siteSettings.whatsappNumber,
                               `Namaste ${p.restaurantName}! Your Reclaimo Sustainable Energy UCO Pickup (${p.id}) on ${p.displayDate} for ~${p.quantity}L is ${p.status}.`
-                            )}`}
+                            )}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 rounded-lg border border-[#3A9D23] bg-[#102B1C] px-2.5 py-1.5 font-bold text-[#6CE64E] hover:bg-[#173B27]"
@@ -1066,99 +1066,72 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {/* 6. GOOGLE SHEETS MULTI-TAB SYNC (6 SEPARATE NAMED SHEETS) */}
+        {/* 6. GOOGLE SHEETS MULTI-TAB SYNC (7 SEPARATE NAMED SHEETS) */}
         {activeTab === 'sheets' && (
           <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="rounded-xl border border-[#25523C] bg-[#0E2018] p-6 shadow-soft lg:col-span-6">
-                <h2 className="font-display text-lg font-bold text-white">
-                  Connect Live Google Sheet (7 Separate Named Tabs)
-                </h2>
-                <p className="mt-1 text-xs text-[#B8CEC0]">
-                  Every form submission automatically appends to its own named tab:{' '}
-                  <strong className="text-[#FDCB04]">Kitchen_Signups</strong>,{' '}
-                  <strong className="text-[#FDCB04]">Partner_Applications</strong>,{' '}
-                  <strong className="text-[#FDCB04]">Pickup_Requests</strong>,{' '}
-                  <strong className="text-[#FDCB04]">Contact_Inquiries</strong>,{' '}
-                  <strong className="text-[#FDCB04]">Issued_Certificates</strong>,{' '}
-                  <strong className="text-[#FDCB04]">Career_Applications</strong>, and{' '}
-                  <strong className="text-[#FDCB04]">Aggregator_Applications</strong>.
-                </p>
+            <div className="rounded-xl border border-[#25523C] bg-[#0E2018] p-6 shadow-soft">
+              <h2 className="font-display text-lg font-bold text-white">
+                Connect Live Google Sheet (7 Separate Named Tabs)
+              </h2>
+              <p className="mt-1 text-xs text-[#B8CEC0]">
+                Every form submission automatically appends to its own named tab:{' '}
+                <strong className="text-[#FDCB04]">Kitchen_Signups</strong>,{' '}
+                <strong className="text-[#FDCB04]">Partner_Applications</strong>,{' '}
+                <strong className="text-[#FDCB04]">Pickup_Requests</strong>,{' '}
+                <strong className="text-[#FDCB04]">Contact_Inquiries</strong>,{' '}
+                <strong className="text-[#FDCB04]">Issued_Certificates</strong>,{' '}
+                <strong className="text-[#FDCB04]">Career_Applications</strong>, and{' '}
+                <strong className="text-[#FDCB04]">Aggregator_Applications</strong>.
+              </p>
 
-                <div className="mt-4 space-y-3">
-                  <label className="block text-xs font-bold text-[#D7E6DC]">
-                    Google Apps Script Web App URL
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-                    value={webhookDraft}
-                    onChange={(e) => setWebhookDraft(e.target.value)}
-                    className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-[#FDCB04]"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await updateIntegrations({ googleSheetWebhookUrl: webhookDraft });
-                      }}
-                      className="rounded-xl bg-[#FDCB04] px-4 py-2.5 text-xs font-bold text-[#07110D]"
-                    >
-                      Save Sheet Webhook URL
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => testGoogleSheetConnection(webhookDraft).catch(() => {})}
-                      className="rounded-xl border border-[#3A9D23] bg-[#102B1C] px-4 py-2.5 text-xs font-bold text-[#6CE64E] hover:bg-[#173B27]"
-                    >
-                      Test Connection
-                    </button>
-                    <button
-                      type="button"
-                      disabled={syncingSheets}
-                      onClick={async () => {
-                        setSyncingSheets(true);
-                        try {
-                          await updateIntegrations({ googleSheetWebhookUrl: webhookDraft });
-                          await syncAllGoogleSheets();
-                        } catch {
-                          // Toast already shown by ReclaimoContext
-                        } finally {
-                          setSyncingSheets(false);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#3A9D23] px-4 py-2.5 text-xs font-bold text-white"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${syncingSheets ? 'animate-spin' : ''}`} />
-                      <span>{syncingSheets ? 'Syncing...' : 'Push All 7 Sheets Now'}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#25523C] bg-[#07110D] p-6 text-white shadow-soft lg:col-span-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-bold text-[#FDCB04]">
-                    1-Minute Free Google Sheet Setup Script
-                  </h3>
+              <div className="mt-4 space-y-3">
+                <label className="block text-xs font-bold text-[#D7E6DC]">
+                  Google Apps Script Web App URL
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                  value={webhookDraft}
+                  onChange={(e) => setWebhookDraft(e.target.value)}
+                  className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-[#FDCB04]"
+                />
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(APPS_SCRIPT_CODE);
-                      showToast('Apps Script Copied!', 'Paste inside Extensions -> Apps Script in your Google Sheet.');
+                    onClick={async () => {
+                      await updateIntegrations({ googleSheetWebhookUrl: webhookDraft });
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#FDCB04] px-3 py-1.5 text-xs font-bold text-[#07110D]"
+                    className="rounded-xl bg-[#FDCB04] px-4 py-2.5 text-xs font-bold text-[#07110D]"
                   >
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Copy Code.gs</span>
+                    Save Sheet Webhook URL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => testGoogleSheetConnection(webhookDraft).catch(() => {})}
+                    className="rounded-xl border border-[#3A9D23] bg-[#102B1C] px-4 py-2.5 text-xs font-bold text-[#6CE64E] hover:bg-[#173B27]"
+                  >
+                    Test Connection
+                  </button>
+                  <button
+                    type="button"
+                    disabled={syncingSheets}
+                    onClick={async () => {
+                      setSyncingSheets(true);
+                      try {
+                        await updateIntegrations({ googleSheetWebhookUrl: webhookDraft });
+                        await syncAllGoogleSheets();
+                      } catch {
+                        // Toast already shown by ReclaimoContext
+                      } finally {
+                        setSyncingSheets(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#3A9D23] px-4 py-2.5 text-xs font-bold text-white"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${syncingSheets ? 'animate-spin' : ''}`} />
+                    <span>{syncingSheets ? 'Syncing...' : 'Push All 7 Sheets Now'}</span>
                   </button>
                 </div>
-                <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-[#C4D6CA]">
-                  <li>Open a new Google Sheet → <strong>Extensions → Apps Script</strong>.</li>
-                  <li>Paste the copied script (also saved in <code>google-apps-script/Code.gs</code>) &amp; Save.</li>
-                  <li>Click <strong>Deploy → New deployment → Web app</strong> (Access: <strong>Anyone</strong>).</li>
-                  <li>Paste the generated Web App URL on the left &amp; click Save!</li>
-                </ol>
               </div>
             </div>
 
@@ -1430,7 +1403,240 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {/* 8. EMPLOYEES & CAREERS */}
+        {/* 8. CAREERS & HIRING VACANCY MANAGEMENT */}
+        {activeTab === 'careers' && (
+          <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Post New Hiring Vacancy */}
+              <div className="rounded-xl border border-[#3A9D23]/60 bg-[#0E2018] p-6 shadow-soft lg:col-span-5">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#FDCB04]">
+                  <Briefcase className="h-4 w-4 text-[#6CE64E]" />
+                  <span>Admin Hiring Post Controls</span>
+                </div>
+                <h2 className="mt-1 font-display text-xl font-bold text-white">
+                  Post a New Career Vacancy
+                </h2>
+                <p className="mt-1 text-xs text-[#A4BEB0]">
+                  Vacancies posted here publish live on /#/careers immediately for candidates to apply.
+                </p>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!jobForm.title.trim() || !jobForm.summary.trim()) return;
+                    await adminAddCareerOpening(jobForm);
+                    setJobForm({
+                      title: '',
+                      department: 'Field Operations',
+                      location: 'Pan-India',
+                      type: 'Full-Time',
+                      experience: '1–3 Years',
+                      summary: '',
+                    });
+                  }}
+                  className="mt-4 space-y-3"
+                >
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#D7E6DC]">
+                      Job Title / Role Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Regional Biofuel Logistics Supervisor"
+                      value={jobForm.title}
+                      onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })}
+                      className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white placeholder-[#7C9889]"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#D7E6DC]">Department</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Field Operations"
+                        value={jobForm.department}
+                        onChange={(e) => setJobForm({ ...jobForm, department: e.target.value })}
+                        className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#D7E6DC]">City / Location</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Varanasi / Pan-India"
+                        value={jobForm.location}
+                        onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })}
+                        className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#D7E6DC]">Type</label>
+                      <select
+                        value={jobForm.type}
+                        onChange={(e) => setJobForm({ ...jobForm, type: e.target.value })}
+                        className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white"
+                      >
+                        <option>Full-Time</option>
+                        <option>Part-Time</option>
+                        <option>Contract / Field</option>
+                        <option>Internship</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#D7E6DC]">Experience</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. 2–4 Years"
+                        value={jobForm.experience}
+                        onChange={(e) => setJobForm({ ...jobForm, experience: e.target.value })}
+                        className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#D7E6DC]">
+                      Role Description / Responsibilities *
+                    </label>
+                    <textarea
+                      rows="3"
+                      required
+                      placeholder="Describe responsibilities, city coverage, and qualifications..."
+                      value={jobForm.summary}
+                      onChange={(e) => setJobForm({ ...jobForm, summary: e.target.value })}
+                      className="w-full rounded-xl border border-[#25523C] bg-[#07110D] p-3 text-sm text-white placeholder-[#7C9889]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FDCB04] py-3 text-sm font-extrabold text-[#07110D] hover:bg-[#E5B600]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Publish Vacancy Live on Website</span>
+                  </button>
+                </form>
+              </div>
+
+              {/* Manage Live Vacancies */}
+              <div className="rounded-xl border border-[#25523C] bg-[#0E2018] p-6 shadow-soft lg:col-span-7">
+                <h3 className="font-display text-lg font-bold text-white">
+                  Managed Hiring Vacancies ({careerOpenings.length})
+                </h3>
+                <p className="mt-1 text-xs text-[#A4BEB0]">
+                  Pause/Close any opening anytime or delete old listings. Changes reflect instantly on /#/careers.
+                </p>
+
+                <div className="mt-4 max-h-[520px] space-y-3 overflow-y-auto pr-1">
+                  {careerOpenings.map((job) => (
+                    <div
+                      key={job.id}
+                      className="rounded-xl border border-[#25523C] bg-[#07110D] p-4 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-[#FDCB04]">{job.id}</span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                job.status === 'Open'
+                                  ? 'bg-[#102B1C] text-[#6CE64E]'
+                                  : 'bg-red-950 text-red-300'
+                              }`}
+                            >
+                              {job.status}
+                            </span>
+                            <span className="text-[#94B0A0]">{job.department}</span>
+                          </div>
+                          <h4 className="mt-1.5 font-display text-base font-bold text-white">
+                            {job.title}
+                          </h4>
+                          <p className="mt-0.5 text-[#B8CEC0]">
+                            {job.location} • {job.type} • {job.experience}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              adminUpdateCareerOpening(job.id, {
+                                status: job.status === 'Open' ? 'Closed' : 'Open',
+                              })
+                            }
+                            className="rounded-lg border border-[#25523C] bg-[#0E2018] px-3 py-1.5 font-bold text-[#FDCB04] hover:border-[#FDCB04]"
+                          >
+                            {job.status === 'Open' ? 'Close Role' : 'Reopen Role'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => adminDeleteCareerOpening(job.id)}
+                            aria-label={`Delete ${job.title}`}
+                            className="rounded-lg border border-red-500/40 bg-red-950/60 p-1.5 text-red-300 hover:bg-red-900"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[#94B0A0]">{job.summary}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Incoming Candidate Applications */}
+            <div className="rounded-xl border border-[#25523C] bg-[#0E2018] p-6 shadow-soft">
+              <h3 className="font-display text-lg font-bold text-white">
+                Incoming Candidate Applications ({careerApps.length})
+              </h3>
+              <p className="mt-1 text-xs text-[#A4BEB0]">
+                Submitted from /#/careers and automatically synced to the Career_Applications Google Sheet tab.
+              </p>
+              {careerApps.length === 0 ? (
+                <p className="mt-4 rounded-xl border border-[#25523C] bg-[#07110D] p-4 text-xs text-[#94B0A0]">
+                  No job applications submitted yet.
+                </p>
+              ) : (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  {careerApps.map((app) => (
+                    <div
+                      key={app.id}
+                      className="rounded-xl border border-[#25523C] bg-[#07110D] p-4 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-[#FDCB04]">{app.id}</span>
+                        <span className="rounded-full bg-[#102B1C] px-2.5 py-0.5 font-bold text-[#6CE64E]">
+                          {app.roleTitle}
+                        </span>
+                      </div>
+                      <h4 className="mt-2 font-display text-base font-bold text-white">
+                        {app.fullName}
+                      </h4>
+                      <p className="text-[#B8CEC0]">
+                        {app.phone} • {app.email} • {app.cityState || app.city || 'Pan-India'} ({app.experience || app.experienceYears || '—'})
+                      </p>
+                      {(app.resumeName || app.portfolioUrl) && (
+                        <p className="mt-1 text-[11px] text-[#6CE64E]">
+                          {app.resumeName ? `Resume: ${app.resumeName}` : ''}
+                          {app.resumeName && app.portfolioUrl ? ' • ' : ''}
+                          {app.portfolioUrl ? app.portfolioUrl : ''}
+                        </p>
+                      )}
+                      {(app.coverNote || app.note) && (
+                        <p className="mt-1.5 text-[#94B0A0]">{app.coverNote || app.note}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 8B. EMPLOYEES / FIELD STAFF */}
         {activeTab === 'employees' && (
           <div className="space-y-6">
             <div className="grid gap-6 lg:grid-cols-12">
@@ -1525,53 +1731,6 @@ export default function AdminPanelPage() {
                   ))}
                 </div>
               </div>
-            </div>
-
-            {/* Incoming Career Applications */}
-            <div className="rounded-xl border border-[#25523C] bg-[#0E2018] p-6 shadow-soft">
-              <h3 className="font-display text-lg font-bold text-white">
-                Incoming Career Applications ({careerApps.length})
-              </h3>
-              <p className="mt-1 text-xs text-[#A4BEB0]">
-                Submitted from /#/careers and automatically synced to the Career_Applications Google Sheet tab.
-              </p>
-              {careerApps.length === 0 ? (
-                <p className="mt-4 rounded-xl border border-[#25523C] bg-[#07110D] p-4 text-xs text-[#94B0A0]">
-                  No job applications submitted yet.
-                </p>
-              ) : (
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  {careerApps.map((app) => (
-                    <div
-                      key={app.id}
-                      className="rounded-xl border border-[#25523C] bg-[#07110D] p-4 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono font-bold text-[#FDCB04]">{app.id}</span>
-                        <span className="rounded-full bg-[#102B1C] px-2.5 py-0.5 font-bold text-[#6CE64E]">
-                          {app.roleTitle}
-                        </span>
-                      </div>
-                      <h4 className="mt-2 font-display text-base font-bold text-white">
-                        {app.fullName}
-                      </h4>
-                      <p className="text-[#B8CEC0]">
-                        {app.phone} • {app.email} • {app.cityState || app.city || 'Pan-India'} ({app.experience || app.experienceYears || '—'})
-                      </p>
-                      {(app.resumeName || app.portfolioUrl) && (
-                        <p className="mt-1 text-[11px] text-[#6CE64E]">
-                          {app.resumeName ? `Resume: ${app.resumeName}` : ''}
-                          {app.resumeName && app.portfolioUrl ? ' • ' : ''}
-                          {app.portfolioUrl ? app.portfolioUrl : ''}
-                        </p>
-                      )}
-                      {(app.coverNote || app.note) && (
-                        <p className="mt-1.5 text-[#94B0A0]">{app.coverNote || app.note}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -1679,9 +1838,10 @@ export default function AdminPanelPage() {
                   <input
                     type="email"
                     required
+                    placeholder="Enter email id"
                     value={credForm.newEmail}
                     onChange={(e) => setCredForm({ ...credForm, newEmail: e.target.value })}
-                    className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-white placeholder-[#7C9889]"
                   />
                 </div>
                 <div>

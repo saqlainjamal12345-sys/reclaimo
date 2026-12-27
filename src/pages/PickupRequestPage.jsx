@@ -16,6 +16,8 @@ import { useReclaimo } from '../context/ReclaimoContext';
 import { Link } from '../context/RouterContext';
 import { siteConfig } from '../data/siteConfig';
 import FinalCTASection from '../components/FinalCTASection';
+import HeroBackdrop from '../components/HeroBackdrop';
+import { buildOfficialWhatsAppUrl } from '../utils/whatsapp';
 
 export default function PickupRequestPage() {
   const {
@@ -148,12 +150,7 @@ export default function PickupRequestPage() {
     <div>
       {/* Header + Clear 3-Step Journey */}
       <section className="relative overflow-hidden border-b border-[#25523C] bg-[#07110D] py-14 text-white sm:py-16">
-        <img
-          src="/images/refinery-silhouette.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 right-0 max-h-48 w-full object-cover opacity-10 invert"
-        />
+        <HeroBackdrop />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <span className="inline-block rounded-full border border-[#3A9D23] bg-[#0E2D1A] px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-[#FDCB04]">
             Reclaimo Sustainable Energy • Pan-India 3-Step Pickup
@@ -666,7 +663,10 @@ export default function PickupRequestPage() {
                     Cool frying oil below 45°C before pouring into sealed drums for faster on-site testing and smooth pickup clearance.
                   </p>
                   <a
-                    href={`https://wa.me/${siteSettings.whatsappNumber || '919876543210'}?text=Hi%20Reclaimo%20Sustainable%20Energy%20Pickup%20Team`}
+                    href={buildOfficialWhatsAppUrl(
+                      siteSettings.whatsappNumber,
+                      'Namaste Reclaimo Sustainable Energy Pickup Team! We would like to schedule or check our UCO pickup request.'
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#3A9D23] bg-[#102B1C] py-2.5 text-xs font-bold text-[#6CE64E] hover:bg-[#173B27]"

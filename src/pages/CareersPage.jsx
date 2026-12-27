@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Briefcase,
   MapPin,
@@ -12,17 +12,22 @@ import {
 import { siteConfig } from '../data/siteConfig';
 import { useReclaimo } from '../context/ReclaimoContext';
 import FinalCTASection from '../components/FinalCTASection';
+import HeroBackdrop from '../components/HeroBackdrop';
 
 export default function CareersPage() {
   const { careers } = siteConfig;
-  const { submitCareerApplication } = useReclaimo();
+  const { publicData, submitCareerApplication } = useReclaimo();
+  const liveOpenings = Array.isArray(publicData.careerOpenings)
+    ? publicData.careerOpenings
+    : careers.openings;
+
   const [selectedDept, setSelectedDept] = useState('All');
   const [form, setForm] = useState({
     fullName: '',
     email: '',
     phone: '',
     cityState: 'Pan-India',
-    roleTitle: careers.openings[0]?.title || 'Fleet & Route Operations Coordinator',
+    roleTitle: liveOpenings[0]?.title || 'General Talent Pool (Pan-India)',
     experience: '1–3 Years',
     portfolioUrl: '',
     resumeName: '',
@@ -31,11 +36,19 @@ export default function CareersPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedApp, setSubmittedApp] = useState(null);
 
-  const departments = ['All', ...new Set(careers.openings.map((j) => j.department))];
+  useEffect(() => {
+    if (liveOpenings.length > 0 && !liveOpenings.some((j) => j.title === form.roleTitle)) {
+      if (form.roleTitle !== 'General Talent Pool (Pan-India)') {
+        setForm((prev) => ({ ...prev, roleTitle: liveOpenings[0].title }));
+      }
+    }
+  }, [liveOpenings, form.roleTitle]);
+
+  const departments = ['All', ...new Set(liveOpenings.map((j) => j.department))];
   const filteredJobs =
     selectedDept === 'All'
-      ? careers.openings
-      : careers.openings.filter((j) => j.department === selectedDept);
+      ? liveOpenings
+      : liveOpenings.filter((j) => j.department === selectedDept);
 
   const handleApplyClick = (jobTitle) => {
     setForm((prev) => ({ ...prev, roleTitle: jobTitle }));
@@ -59,12 +72,7 @@ export default function CareersPage() {
     <div className="bg-[#07110D] text-[#F3F7F4]">
       {/* Hero Header */}
       <section className="relative overflow-hidden border-b border-[#25523C] bg-[#0B1912] py-16 sm:py-20">
-        <img
-          src="/images/refinery-silhouette.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 right-0 max-h-56 w-full object-cover opacity-10 invert"
-        />
+        <HeroBackdrop />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#FDCB04]/50 bg-[#10291D] px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-[#FDCB04]">
             <Briefcase className="h-3.5 w-3.5 text-[#5BB42D]" />
@@ -139,45 +147,51 @@ export default function CareersPage() {
           </div>
 
           <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {filteredJobs.map((job) => (
-              <article
-                key={job.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#25523C] bg-[#10241B] p-6 shadow-soft transition hover:border-[#FDCB04]"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="rounded-full border border-[#3A9D23]/60 bg-[#0A1C13] px-2.5 py-0.5 font-bold text-[#78D04B]">
-                      {job.department}
-                    </span>
-                    <span className="font-mono text-[#8FA899]">{job.id}</span>
+            {filteredJobs.length === 0 ? (
+              <div className="col-span-full rounded-2xl border border-[#25523C] bg-[#0E2018] p-8 text-center text-sm text-[#B8CEC0]">
+                All openings in this department are currently filled — you can still apply via the General Talent Pool form below!
+              </div>
+            ) : (
+              filteredJobs.map((job) => (
+                <article
+                  key={job.id}
+                  className="flex flex-col justify-between rounded-2xl border border-[#25523C] bg-[#10241B] p-6 shadow-soft transition hover:border-[#FDCB04]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="rounded-full border border-[#3A9D23]/60 bg-[#0A1C13] px-2.5 py-0.5 font-bold text-[#78D04B]">
+                        {job.department}
+                      </span>
+                      <span className="font-mono text-[#8FA899]">{job.id}</span>
+                    </div>
+                    <h3 className="mt-4 font-display text-lg font-bold text-[#F3F7F4]">
+                      {job.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#C2D1C8]">{job.summary}</p>
                   </div>
-                  <h3 className="mt-4 font-display text-lg font-bold text-[#F3F7F4]">
-                    {job.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#C2D1C8]">{job.summary}</p>
-                </div>
 
-                <div className="mt-5 space-y-3 border-t border-[#234C38] pt-4 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[#A4BCAE]">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-[#FDCB04]" />
-                      {job.location}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-[#5BB42D]" />
-                      {job.type} • {job.experience}
-                    </span>
+                  <div className="mt-5 space-y-3 border-t border-[#234C38] pt-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[#A4BCAE]">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-[#FDCB04]" />
+                        {job.location}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-[#5BB42D]" />
+                        {job.type} • {job.experience}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyClick(job.title)}
+                      className="w-full rounded-xl bg-[#FDCB04] py-2.5 text-xs font-extrabold text-[#07110D] transition hover:bg-[#E5B600]"
+                    >
+                      Apply for This Role →
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleApplyClick(job.title)}
-                    className="w-full rounded-xl bg-[#FDCB04] py-2.5 text-xs font-extrabold text-[#07110D] transition hover:bg-[#E5B600]"
-                  >
-                    Apply for This Role →
-                  </button>
-                </div>
-              </article>
-            ))}
+                </article>
+              ))
+            )}
           </div>
         </div>
       </section>
@@ -279,7 +293,7 @@ export default function CareersPage() {
                       onChange={(e) => setForm({ ...form, roleTitle: e.target.value })}
                       className="w-full rounded-xl border border-[#25523C] bg-[#07110D] px-3.5 py-2.5 text-sm text-[#F3F7F4] outline-none focus:border-[#FDCB04]"
                     >
-                      {careers.openings.map((job) => (
+                      {liveOpenings.map((job) => (
                         <option key={job.id} value={job.title}>
                           {job.title}
                         </option>

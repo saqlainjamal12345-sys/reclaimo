@@ -42,8 +42,8 @@ export async function sendFreeConfirmation({
         },
         body: JSON.stringify({
           sender: {
-            name: cfg.brevoSenderName || 'Reclaimo Dispatch',
-            email: cfg.brevoSenderEmail || 'noreply@reclaimo.in',
+            name: cfg.brevoSenderName || 'Reclaimo Sustainable Energy',
+            email: cfg.brevoSenderEmail || 'reclaimo.energy@gmail.com',
           },
           to: [{ email: recipientEmail, name: recipientName || 'Partner Kitchen' }],
           subject: subject || 'Reclaimo Confirmation',

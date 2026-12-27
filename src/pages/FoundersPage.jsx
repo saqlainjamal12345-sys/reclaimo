@@ -3,6 +3,7 @@ import { Award, ArrowRight, Quote, Recycle, Leaf, ShieldCheck, Users } from 'luc
 import { siteConfig } from '../data/siteConfig';
 import { Link } from '../context/RouterContext';
 import FinalCTASection from '../components/FinalCTASection';
+import HeroBackdrop from '../components/HeroBackdrop';
 
 export default function FoundersPage() {
   const { founderMessage, team } = siteConfig.about;
@@ -11,12 +12,7 @@ export default function FoundersPage() {
     <div className="bg-[#07110D] text-[#F3F7F4]">
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-[#25523C] bg-[#0B1912] py-16 text-white sm:py-20">
-        <img
-          src="/images/refinery-silhouette.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 right-0 max-h-56 w-full object-cover opacity-10 invert"
-        />
+        <HeroBackdrop />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <span className="inline-block rounded-full border border-[#FDCB04]/50 bg-[#10291D] px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-[#FDCB04]">
             Founding Leadership • Reclaimo Sustainable Energy

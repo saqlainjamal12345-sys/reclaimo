@@ -1,10 +1,58 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Component, Suspense, lazy } from 'react';
 import { RouterProvider, useRouter } from './context/RouterContext';
 import { ReclaimoProvider } from './context/ReclaimoContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import { AuthErrorModal, GlobalToast, WhatsAppWidget } from './components/Widgets';
 import HomePage from './pages/HomePage';
+
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected interface error.' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#07110D] px-4 text-[#F3F7F4]">
+          <div className="w-full max-w-md rounded-2xl border border-[#25523C] bg-[#0E2018] p-7 text-center shadow-industrial">
+            <h1 className="font-display text-xl font-extrabold text-[#FDCB04]">
+              Something went wrong rendering this view
+            </h1>
+            <p className="mt-2 text-xs text-[#C4D6CA]">{this.state.message}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-xl bg-[#FDCB04] px-4 py-2.5 text-xs font-extrabold text-[#07110D]"
+              >
+                Reload Page
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem('reclaimo_jwt_token');
+                  localStorage.removeItem('reclaimo_auth_user');
+                  window.location.hash = '#/';
+                  window.location.reload();
+                }}
+                className="rounded-xl border border-[#25523C] bg-[#07110D] px-4 py-2.5 text-xs font-bold text-white"
+              >
+                Reset Session &amp; Home
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const FoundersPage = lazy(() => import('./pages/FoundersPage'));
@@ -93,10 +141,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <RouterProvider>
-      <ReclaimoProvider>
-        <AppShell />
-      </ReclaimoProvider>
-    </RouterProvider>
+    <ErrorBoundary>
+      <RouterProvider>
+        <ReclaimoProvider>
+          <AppShell />
+        </ReclaimoProvider>
+      </RouterProvider>
+    </ErrorBoundary>
   );
 }

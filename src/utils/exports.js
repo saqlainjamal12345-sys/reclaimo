@@ -326,7 +326,7 @@ export async function downloadInvoicePDF(invoice, kitchen) {
   ctx.fillStyle = '#475569';
   ctx.font = '22px sans-serif';
   ctx.fillText(
-    `${kitchen?.location || 'Dehradun, Uttarakhand'}  •  Contact: ${kitchen?.contact || '+91 9876543210'}`,
+    `${kitchen?.location || 'Pan-India Operations'}  •  Contact: ${kitchen?.contact || '+91 62070 79618'}`,
     94,
     566
   );
@@ -371,7 +371,7 @@ export async function downloadInvoicePDF(invoice, kitchen) {
   // Payment Ref
   ctx.fillStyle = '#475569';
   ctx.font = '22px sans-serif';
-  ctx.fillText(`Payment Gateway Reference: ${invoice.razorpayRef || 'RZP-TXN-DEHRADUN'}`, 64, 1120);
+  ctx.fillText(`Payment Gateway Reference: ${invoice.razorpayRef || 'RZP-TXN-INDIA'}`, 64, 1120);
   ctx.fillText('Processed via Reclaimo Authorized FSSAI RUCO Settlement Engine.', 64, 1158);
 
   const blob = canvasToPdfBlob(canvas, false);

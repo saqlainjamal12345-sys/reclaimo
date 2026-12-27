@@ -16,15 +16,15 @@ export const siteConfig = {
   },
 
   contact: {
-    phoneDisplay: '+91 98765 43210',
-    phoneHref: 'tel:+919876543210',
+    phoneDisplay: '+91 62070 79618',
+    phoneHref: 'tel:+916207079618',
     secondaryPhone: '+91 11 4089 2210',
-    whatsappNumber: '919876543210',
+    whatsappNumber: '916207079618',
     whatsappHref:
-      'https://wa.me/919876543210?text=Hello%20Reclaimo%20Sustainable%20Energy%20Team%2C%20we%20would%20like%20to%20schedule%20a%20UCO%20pickup.',
-    email: 'pickups@reclaimo.in',
-    supportEmail: 'compliance@reclaimo.in',
-    careersEmail: 'careers@reclaimo.in',
+      'https://wa.me/916207079618?text=Namaste%20Reclaimo%20Sustainable%20Energy%20Team!%20We%20would%20like%20to%20schedule%20a%20Used%20Cooking%20Oil%20(UCO)%20pickup.',
+    email: 'reclaimo.energy@gmail.com',
+    supportEmail: 'reclaimo.energy@gmail.com',
+    careersEmail: 'reclaimo.energy@gmail.com',
     serviceHours: 'Mon – Sat • 7:00 AM – 8:00 PM IST',
     officeAddress: 'National Operations & Dispatch Hub, New Delhi • Pan-India Coverage',
     refineryAddress: 'Authorized Bio-Refinery & Collection Hubs Across North, West, South & East India',
@@ -157,14 +157,14 @@ export const siteConfig = {
       {
         name: 'Ruchi Nanda',
         role: 'Head of Accounting and Finance',
-        photo: '/images/team/ruchi-nanda.jpg',
+        photo: '/images/team/ruchi-nanda-v2.jpg',
         area: 'Corporate Finance, GST Audit Governance & Partner Settlements',
         badge: 'Finance Head',
       },
       {
         name: 'Nupur Sharma',
         role: 'Head of Operations and Marketing',
-        photo: '/images/team/nupur-sharma.jpg',
+        photo: '/images/team/nupur-sharma-v2.jpg',
         area: 'Pan-India Operations Scaling, RUCO Campaigns & Brand Growth',
         badge: 'Ops & Marketing',
       },
@@ -973,7 +973,7 @@ export const siteConfig = {
         '1. Information We Collect: When restaurants register or schedule a pickup, we collect business name, owner/manager contact details, pickup address, FSSAI/GST identifiers (optional), oil quantity logs, and uploaded oil inspection images.',
         '2. Purpose of Processing: Data is utilized solely to dispatch collection vehicles across India, issue FSSAI RUCO-compliant certificates, process settlements, and deliver SMS/Email pickup reminders.',
         '3. Data Security & Retention: All partner dashboard records and manifests are safeguarded with role-based access control. We never sell or disclose kitchen volume metrics to third-party food aggregators or competitors.',
-        '4. Contact Privacy Officer: For data deletion or export requests, write to compliance@reclaimo.in.',
+        '4. Contact Privacy Officer: For data deletion or export requests, write to reclaimo.energy@gmail.com.',
       ],
     },
     {

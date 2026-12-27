@@ -32,6 +32,8 @@ import { useReclaimo } from '../context/ReclaimoContext';
 import { siteConfig } from '../data/siteConfig';
 import FinalCTASection from '../components/FinalCTASection';
 import CertificatePreviewModal from '../components/CertificatePreviewModal';
+import HeroBackdrop from '../components/HeroBackdrop';
+import { buildOfficialWhatsAppUrl, DEFAULT_PHONE_TEL } from '../utils/whatsapp';
 
 function AnimatedNumber({ target, suffix = '', active }) {
   const [val, setVal] = useState(0);
@@ -79,8 +81,11 @@ export default function HomePage() {
   const [openFaq, setOpenFaq] = useState(0);
 
   const phoneDisplay = siteSettings.phoneDisplay || siteConfig.contact.phoneDisplay;
-  const phoneHref = `tel:${siteSettings.phoneTel || '+919876543210'}`;
-  const waHref = `https://wa.me/${siteSettings.whatsappNumber || '919876543210'}?text=Hello%20Reclaimo%20Sustainable%20Energy%20Team`;
+  const phoneHref = `tel:${siteSettings.phoneTel || DEFAULT_PHONE_TEL}`;
+  const waHref = buildOfficialWhatsAppUrl(
+    siteSettings.whatsappNumber,
+    'Namaste Reclaimo Sustainable Energy Team! We would like to schedule a Used Cooking Oil (UCO) pickup.'
+  );
   const liveAddress = siteSettings.officeAddress || siteConfig.contact.officeAddress;
 
   // Quick Home Contact CTA Pickup Form state (for logged-in kitchens)
@@ -174,13 +179,8 @@ export default function HomePage() {
   return (
     <div className="bg-[#07110D] text-[#F3F7F4]">
       {/* 1. HERO BANNER — Reclaimo Logo Dark Emerald + Gold + Black Aesthetic */}
-      <section className="relative overflow-hidden border-b border-[#25523C] bg-gradient-to-br from-[#060E0A] via-[#0B1C14] to-[#0E261A] text-white">
-        <img
-          src="/images/refinery-silhouette.png"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 right-0 w-full max-h-72 object-cover object-bottom opacity-[0.08] invert"
-        />
+      <section className="relative overflow-hidden border-b border-[#25523C] bg-[#060E0A] text-white">
+        <HeroBackdrop variant="hero" />
         <div
           className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full bg-[#3A9D23]/25 blur-3xl"
           aria-hidden="true"
@@ -240,25 +240,22 @@ export default function HomePage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="relative overflow-hidden rounded-2xl border-2 border-[#2A5C44] bg-[#0D1E16] shadow-glow">
-              <div className="grid grid-cols-1 sm:grid-cols-12">
-                <div className="sm:col-span-7">
+            <div className="relative overflow-hidden rounded-2xl border-2 border-[#2A5C44] bg-[#25523C] shadow-glow">
+              <div className="grid grid-cols-1 gap-px bg-[#25523C] sm:grid-cols-2">
+                <div className="bg-[#0D1E16]">
                   <img
                     src="/images/reclaimo-plant-tanks.jpg"
                     alt="Reclaimo Sustainable Energy Industrial Biodiesel Storage Tanks"
-                    className="h-64 w-full object-cover sm:h-80"
+                    className="h-64 w-full object-cover object-center sm:h-80"
                   />
                 </div>
-                <div className="hidden sm:block sm:col-span-5 border-l border-[#234C38]">
+                <div className="hidden bg-[#0D1E16] sm:block">
                   <img
                     src="/images/hero-kitchen.jpg"
                     alt="Commercial Kitchen Partner with Sealed Reclaimo UCO Drum"
-                    className="h-80 w-full object-cover"
+                    className="h-80 w-full object-cover object-center"
                   />
                 </div>
-              </div>
-
-              <div className="grid gap-px border-t border-[#25523C] bg-[#25523C] sm:grid-cols-2">
                 {siteConfig.hero.floatingMetrics.map((m) => (
                   <div key={m.label} className="bg-[#08130E] px-5 py-4">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#FDCB04]">
@@ -274,7 +271,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className="industrial-stripe h-1.5 w-full" aria-hidden="true" />
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-[#3A9D23]/60 to-transparent" aria-hidden="true" />
       </section>
 
       {/* 2. ABOUT RECLAIMO SUSTAINABLE ENERGY — Dark Pine Surface + Emerald/Gold Borders */}
